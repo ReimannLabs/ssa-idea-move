@@ -553,6 +553,39 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.locator(".movable").nth(3).waitFor({ state: "attached" });
   await click("Undo");
   assert.equal(await page.locator(".movable").count(), 2);
+  await click("Asset tracker");
+  await page.getByText("8 student workstations", { exact: false }).waitFor();
+  const projectSelect = page.getByLabel("Space project", { exact: true });
+  const projectDialog = page.getByRole("dialog");
+  async function projectAction(label, title) {
+    await click(label);
+    if (title) await projectDialog.getByLabel("Project name").fill(title);
+    await projectDialog
+      .getByRole("button", {
+        name: label === "New project" ? "Create project" : label,
+        exact: true,
+      })
+      .click();
+    await projectDialog.waitFor({ state: "hidden" });
+  }
+  await projectAction("Duplicate project", "Alternate");
+  assert.equal(await page.locator(".saves strong").count(), 1);
+  assert.equal(await page.locator(".movable").count(), 2);
+  const copyId = await projectSelect.inputValue();
+  assert.equal((await fetch(base + "/api/designs/" + copyId)).status, 404);
+  await projectAction("Rename project", "Renamed");
+  await projectAction("New project", "Blank");
+  await page.getByText("0 assets", { exact: true }).waitFor();
+  await projectSelect.selectOption({ label: "Renamed" });
+  await page.getByText("8 student workstations", { exact: false }).waitFor();
+  await projectAction("Delete project");
+  assert.equal(
+    (await page.request.get(base + "/api/admin/designs/" + copyId)).status(),
+    404,
+  );
+  await projectSelect.selectOption({ value: first.id });
+  await page.locator(".saves strong").nth(3).waitFor();
+  assert.equal(await page.locator(".movable").count(), 2);
   await click("Back to projects");
   const tvUpload = await (
     await page.request.post(base + "/api/admin/media", {
@@ -592,7 +625,19 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.equal((await fetch(screenUrl)).status, 404);
   await post("designs/" + workshopSave.id, { published: true });
   assert.equal((await fetch(screenUrl)).status, 200);
-  await post("designs/" + workshopSave.id, { published: false });
+  const removeProject = (published) =>
+    post("space-projects/" + workshopSave.file, {
+      action: "delete",
+      latest: workshopSave.id,
+      published,
+    });
+  assert.equal((await removeProject([])).status(), 409);
+  assert.equal((await removeProject([workshopSave.id])).status(), 200);
+  assert.equal((await fetch(endpoint)).status, 200);
+  assert.equal(
+    (await fetch(base + "/api/designs/" + workshopSave.id)).status,
+    404,
+  );
   assert.equal((await fetch(screenUrl)).status, 404);
   assert.equal(
     (

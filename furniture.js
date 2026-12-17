@@ -476,3 +476,23 @@ export function parts(o) {
   }
   return pieces;
 }
+
+export function inventory(objects) {
+  const counts = {};
+  let total = 0,
+    stations = 0;
+  function count(k, n = 1) {
+    counts[k] = (counts[k] || 0) + n;
+    total += n;
+  }
+  for (const o of objects) {
+    const units = paired(o.kind) ? o.count || 1 : 1;
+    count(o.kind, units);
+    if (paired(o.kind)) stations += 2 * units;
+    else if (o.kind === "cube") stations += 4;
+    else if (o.kind === "desk" || o.kind === "station") stations++;
+    for (const k of o.gear || []) count(k);
+    for (const desk of o.desks || []) for (const k of desk) count(k);
+  }
+  return { counts, total, stations };
+}

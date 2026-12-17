@@ -1,4 +1,5 @@
 import {
+  inventory,
   dimensions,
   screens,
   catalog,
@@ -147,4 +148,29 @@ test("group translations retain relative spacing, settings and wall contact", ()
   assert.deepEqual(desk.desks, [["book"]]);
   assert.equal(screen.z, 0.585);
   assert.equal(source[0].x, 3);
+});
+
+test("inventory counts connected pairs, equipped surfaces and accessories", () => {
+  assert.deepEqual(
+    inventory([
+      { kind: "pair", count: 3, desks: [["ipad"], ["ipad", "book"]] },
+      { kind: "cube" },
+      { kind: "station" },
+      { kind: "bench", gear: ["laser", "x1c", "x1c"] },
+    ]),
+    {
+      total: 12,
+      stations: 11,
+      counts: {
+        pair: 3,
+        ipad: 2,
+        book: 1,
+        cube: 1,
+        station: 1,
+        bench: 1,
+        laser: 1,
+        x1c: 2,
+      },
+    },
+  );
 });

@@ -573,3 +573,106 @@ body:has(.plannerApp) {
 .plannerApp input {
   user-select: text;
 }
+.spaceProjects {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 13px;
+  border-bottom: 1px solid var(--line);
+  background: #f8faf9;
+}
+.projectHead {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+}
+.projectHead b {
+  margin-right: auto;
+}
+.plannerApp .projectHead button {
+  min-height: 27px;
+  width: 26px;
+  padding: 3px;
+  background: transparent;
+  border-color: transparent;
+}
+.projectHead .symbol {
+  font-size: 12px;
+}
+.projectHead button:last-child:hover {
+  color: #a02828;
+}
+.spaceProjects select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.spaceProjects dialog {
+  width: min(390px, 94vw);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 18px 52px #12372c21;
+  color: inherit;
+}
+.spaceProjects dialog::backdrop {
+  background: #102b2455;
+}
+.spaceProjects form,
+.spaceProjects label {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.spaceProjects form strong {
+  font-size: 19px;
+}
+.spaceProjects form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.spaceProjects form input {
+  width: 100%;
+}
+.plannerApp .danger {
+  background: #ae2929;
+  color: white;
+}
+.plannerApp .danger:hover:enabled {
+  background: #901919;
+}
+.inspector > .planTabs {
+  margin: -18px -18px 0;
+  background: white;
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+}
+.inspector > .planTabs button {
+  white-space: nowrap;
+}
+.inventory {
+  display: grid;
+  gap: 14px;
+}
+.inventory > div > b {
+  font-size: 12px;
+  color: #516c62;
+}
+.stockRow {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.stockRow .assetIcon {
+  height: 30px;
+}
+.stockRow b {
+  font-variant-numeric: tabular-nums;
+  color: var(--pine);
+}
+.stockRow .symbol {
+  text-align: center;
+}

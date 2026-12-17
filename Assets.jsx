@@ -181,7 +181,7 @@ export const AssetIcon = React.memo(function AssetIcon({ kind, spin = false }) {
     </svg>
   );
 });
-const categories = {
+export const categories = {
   "Desks & cubicles": ["desk", "station", "advisor", "pair", "island", "cube"],
   "Tables & counters": [
     "round",

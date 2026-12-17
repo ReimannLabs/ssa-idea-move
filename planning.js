@@ -100,7 +100,46 @@ export function designs(app, db, authenticated) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS designs(id TEXT PRIMARY KEY,file TEXT,name TEXT,version INTEGER,created INTEGER,body TEXT,published INTEGER DEFAULT 0,UNIQUE(file,version))",
   );
+  // Existing files already identify version families. Private project labels
+  // are independent from the titles of published snapshots.
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS space_names(file TEXT PRIMARY KEY REFERENCES designs(id) ON DELETE CASCADE, title TEXT NOT NULL)",
+  );
   const fields = "id,file,name,version,created,published";
+  app.post("/api/admin/space-projects/:file", authenticated, (req, res) => {
+    const file = req.params.file;
+    const { action, title, latest, published } = req.body;
+    const current = db
+      .prepare(
+        "SELECT id FROM designs WHERE file=? ORDER BY version DESC LIMIT 1",
+      )
+      .get(file);
+    if (!current) return res.sendStatus(404);
+    if (
+      action === "rename" &&
+      typeof title === "string" &&
+      title.trim() &&
+      title.length <= 100
+    ) {
+      db.prepare(
+        "INSERT INTO space_names(file,title) VALUES(?,?) ON CONFLICT(file) DO UPDATE SET title=excluded.title",
+      ).run(file, title.trim());
+      return res.json({ title: title.trim() });
+    }
+    if (action !== "delete" || !Array.isArray(published))
+      return res.sendStatus(400);
+    const publicIds = db
+      .prepare("SELECT id FROM designs WHERE file=? AND published=1")
+      .all(file);
+    if (
+      current.id !== latest ||
+      publicIds.length !== published.length ||
+      publicIds.some((r) => !published.includes(r.id))
+    )
+      return res.sendStatus(409);
+    const result = db.prepare("DELETE FROM designs WHERE file=?").run(file);
+    res.json({ deleted: result.changes });
+  });
   for (const admin of [true, false]) {
     const path = admin ? "/api/admin/designs" : "/api/designs";
     const guard = admin ? authenticated : (req, res, next) => next();
@@ -110,9 +149,12 @@ export function designs(app, db, authenticated) {
           .prepare(
             "SELECT " +
               fields +
+              (admin
+                ? ", (SELECT title FROM space_names WHERE file=designs.file) AS projectTitle"
+                : "") +
               " FROM designs " +
               (admin ? "" : "WHERE published=1") +
-              " ORDER BY created DESC",
+              " ORDER BY created DESC,rowid DESC",
           )
           .all(),
       ),

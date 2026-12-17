@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Assets, assetName, size } from "./Assets.jsx";
+import { categories, AssetIcon, Assets, assetName, size } from "./Assets.jsx";
 import { SnapTools } from "./Planner.jsx";
 import {
+  inventory,
   catalog,
   dimensions,
   spans,
@@ -271,22 +272,220 @@ const date = (t) =>
     minute: "2-digit",
     second: "2-digit",
   });
+function ProjectSwitcher({ state: s }) {
+  const { projects, project, busy, plan } = s;
+  const [action, setAction] = useState("");
+  const dialog = React.useRef(null);
+  const titles = {
+    create: "New project",
+    copy: "Duplicate project",
+    rename: "Rename project",
+    delete: "Delete project",
+  };
+  function show(key) {
+    setAction(key);
+    dialog.current.showModal();
+  }
+  const versions = project?.versions || [];
+  const publicCount = versions.filter((v) => v.published).length;
+  return (
+    <div className="spaceProjects">
+      <div className="projectHead">
+        <b>Space project</b>
+        <Tool
+          title="New project"
+          icon="plus"
+          onClick={() => show("create")}
+          disabled={!!busy}
+        />
+        <Tool
+          title="Duplicate project"
+          icon="copy"
+          disabled={!!busy || !project}
+          onClick={() => show("copy")}
+        />
+        <Tool
+          title="Rename project"
+          icon="pen"
+          disabled={!!busy || !project}
+          onClick={() => show("rename")}
+        />
+        <Tool
+          title="Delete project"
+          icon="trash"
+          disabled={!!busy || !project}
+          onClick={() => show("delete")}
+        />
+      </div>
+      <select
+        aria-label="Space project"
+        disabled={!!busy || !projects.length}
+        value={plan.file || ""}
+        onChange={(e) =>
+          s.open(projects.find((p) => p.file === e.target.value).versions[0].id)
+        }
+      >
+        {!project && <option value="">New design</option>}
+        {projects.map((p) => (
+          <option key={p.file} value={p.file}>
+            {p.title}
+            {projects.some((other) => other !== p && other.title === p.title)
+              ? " · " + date(p.versions[0].created)
+              : ""}
+          </option>
+        ))}
+      </select>
+      {!projects.length && !busy && (
+        <button className="primary" onClick={() => show("create")}>
+          Create project
+        </button>
+      )}
+      <dialog
+        ref={dialog}
+        onClose={() => setAction("")}
+        aria-label={titles[action]}
+      >
+        {action && (
+          <form
+            key={action}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const title = e.currentTarget.elements.projectName?.value.trim();
+              if (action !== "delete" && !title) return;
+              const ok =
+                action === "create" || action === "copy"
+                  ? await s.create(title, action === "copy")
+                  : await s.manage(action, title);
+              if (ok) dialog.current.close();
+            }}
+          >
+            <strong>{titles[action]}</strong>
+            {action === "delete" ? (
+              <p>
+                Permanently delete <b>{project?.title}</b> and all{" "}
+                {versions.length} saved versions?{" "}
+                {publicCount > 0 &&
+                  "This also removes " + publicCount + " public proposals. "}
+                This cannot be undone.
+              </p>
+            ) : (
+              <>
+                <label>
+                  Project name
+                  <input
+                    autoFocus
+                    name="projectName"
+                    required
+                    pattern=".*\S.*"
+                    maxLength={100}
+                    defaultValue={
+                      action === "copy"
+                        ? project.title.slice(0, 93) + " (copy)"
+                        : action === "rename"
+                          ? project.title
+                          : ""
+                    }
+                  />
+                </label>
+                <small>
+                  {action === "copy"
+                    ? "Start with a private copy of the current layout. Earlier versions stay in the original project."
+                    : action === "rename"
+                      ? "Saved version titles and public proposals keep their names."
+                      : "Start with an empty layout of the same rooms."}
+                </small>
+              </>
+            )}
+            {s.error && <p role="alert">{s.error}</p>}
+            <div className="toolRow">
+              <button
+                type="button"
+                onClick={() => dialog.current.close()}
+                disabled={!!busy}
+              >
+                Cancel
+              </button>
+              <button
+                className={action === "delete" ? "danger" : "primary"}
+                disabled={!!busy}
+              >
+                {action === "create" ? "Create project" : titles[action]}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </div>
+  );
+}
+
+function Inventory({ objects }) {
+  const { counts, total, stations } = React.useMemo(
+    () => inventory(objects),
+    [objects],
+  );
+  const [query, search] = useState("");
+  return (
+    <div className="inventory">
+      <strong>
+        {total} {total === 1 ? "asset" : "assets"}
+      </strong>
+      <small>Whole space · {stations} student workstations</small>
+      <input
+        type="search"
+        aria-label="Filter inventory"
+        placeholder="Filter inventory"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      {Object.entries({
+        ...categories,
+        "Desk accessories": Object.keys(extras),
+      }).map(([name, keys]) => {
+        const rows = keys.filter(
+          (k) =>
+            counts[k] &&
+            [name, extras[k], assetNameSafe(k), catalog[k]?.[0]]
+              .join(" ")
+              .toLowerCase()
+              .includes(query.toLowerCase().trim()),
+        );
+        if (!rows.length) return null;
+        return (
+          <div key={name}>
+            <b>{name}</b>
+            {rows.map((k) => (
+              <div key={k} className="stockRow">
+                {catalog[k] ? <AssetIcon kind={k} /> : <Fa name="paperclip" />}
+                <span>{assetNameSafe(k)}</span>
+                <b>{counts[k]}</b>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {!total && <small>Add assets to see counts here.</small>}
+      {total > 0 && (
+        <small>
+          Each connected pair counts as one unit. Chairs and drawers built into
+          workstations are included with their desks.
+        </small>
+      )}
+    </div>
+  );
+}
+function assetNameSafe(k) {
+  return extras[k] || assetName(k);
+}
+
 function Versions({ state: s, hide }) {
-  const { plan, list, busy, dirty } = s;
+  const { plan, busy, dirty } = s;
+  const list = s.project?.versions || [];
   async function load(id) {
     if (await s.open(id)) hide();
   }
   return (
     <div className="saves">
-      <div className="toolRow">
-        <button disabled={!!busy} onClick={() => load()}>
-          <Fa name="plus" />
-          New
-        </button>
-        <button disabled={!!busy} onClick={() => s.save(true)}>
-          Save a copy
-        </button>
-      </div>
       <button
         className="primary"
         disabled={!!busy || !plan.id || dirty}
@@ -297,7 +496,7 @@ function Versions({ state: s, hide }) {
       <a href="/designs" target="_blank" rel="noreferrer">
         Public proposals ↗
       </a>
-      <b>All saves ({list.length})</b>
+      <b>Project versions ({list.length})</b>
       {list.map((v) => (
         <button
           key={v.id}
@@ -328,6 +527,7 @@ export function Editor({
   onClose,
   children,
 }) {
+  const [tracking, track] = useState(false);
   const [tab, setTab] = useState("Assets"),
     [panel, setPanel] = useState(""),
     [help, setHelp] = useState(false);
@@ -447,7 +647,12 @@ export function Editor({
   };
   useEffect(() => {
     function press(e) {
-      if (e.isComposing || busy === "Loading") return;
+      if (
+        e.isComposing ||
+        busy === "Loading" ||
+        document.querySelector(".plannerApp dialog[open]")
+      )
+        return;
       const cmd = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
       if (cmd && k === "s") {
@@ -515,6 +720,7 @@ export function Editor({
         <div className="planTitle">
           <input
             aria-label="Design name"
+            title="Version title"
             maxLength={100}
             disabled={busy === "Loading"}
             value={plan.name}
@@ -596,6 +802,7 @@ export function Editor({
         </div>
       )}
       <div className="library">
+        <ProjectSwitcher state={state} />
         <div className="planTabs">
           {["Assets", "Versions"].map((t) => (
             <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
@@ -657,173 +864,187 @@ export function Editor({
         )}
       </div>
       <div className="inspector">
-        <b>Properties</b>
-        <select
-          aria-label="Selection"
-          value={o ? selected : -1}
-          onChange={(e) => pick(+e.target.value)}
-        >
-          <option value={-1}>Room {room[0]}</option>
-          {objects.map((item, i) => (
-            <option key={i} value={i}>
-              {i + 1} · {assetName(item.kind)}
-            </option>
-          ))}
-        </select>
-        <fieldset disabled={busy === "Loading"} key={selected}>
-          {grouped ? (
-            <>
-              <strong>{selection.length} assets selected</strong>
-              <button
-                className="primary"
-                disabled={!canDuplicate}
-                onClick={duplicate}
-              >
-                <Fa name="copy" />
-                Duplicate {selection.length} assets
-              </button>
-              {!canDuplicate && (
-                <small>Copying this group would exceed 300 items.</small>
-              )}
-              <button onClick={remove}>Remove selected</button>
-              <small>
-                Drag a selected item or use the arrow keys to move the group.
-                Wall fixtures stay attached.
-              </small>
-              <div className="groupList">
-                {selection.map((i) => (
+        <div className="planTabs">
+          <button aria-pressed={!tracking} onClick={() => track(false)}>
+            Properties
+          </button>
+          <button aria-pressed={tracking} onClick={() => track(true)}>
+            Asset tracker
+          </button>
+        </div>
+        {tracking ? (
+          <Inventory objects={objects} />
+        ) : (
+          <>
+            <select
+              aria-label="Selection"
+              value={o ? selected : -1}
+              onChange={(e) => pick(+e.target.value)}
+            >
+              <option value={-1}>Room {room[0]}</option>
+              {objects.map((item, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · {assetName(item.kind)}
+                </option>
+              ))}
+            </select>
+            <fieldset disabled={busy === "Loading"} key={selected}>
+              {grouped ? (
+                <>
+                  <strong>{selection.length} assets selected</strong>
                   <button
-                    title="Deselect"
-                    key={i}
-                    onClick={() => state.toggleItem(i)}
+                    className="primary"
+                    disabled={!canDuplicate}
+                    onClick={duplicate}
                   >
-                    {i + 1} · {assetName(objects[i].kind)} <Fa name="xmark" />
+                    <Fa name="copy" />
+                    Duplicate {selection.length} assets
                   </button>
-                ))}
-              </div>
-            </>
-          ) : o ? (
-            <>
-              <strong>{assetName(o.kind)}</strong>
-              <small>{size(o.kind, dimensions(o)[1], o)}</small>
-              <Options
-                item={o}
-                data={data}
-                patch={(patch, group) => applyOptions(patch, group)}
-              />
-              <div className="coords">
-                {["x", "z", "angle"].map((k) => (
-                  <label key={k}>
-                    {k === "angle" ? "Angle °" : k.toUpperCase() + " (ft)"}
+                  {!canDuplicate && (
+                    <small>Copying this group would exceed 300 items.</small>
+                  )}
+                  <button onClick={remove}>Remove selected</button>
+                  <small>
+                    Drag a selected item or use the arrow keys to move the
+                    group. Wall fixtures stay attached.
+                  </small>
+                  <div className="groupList">
+                    {selection.map((i) => (
+                      <button
+                        title="Deselect"
+                        key={i}
+                        onClick={() => state.toggleItem(i)}
+                      >
+                        {i + 1} · {assetName(objects[i].kind)}{" "}
+                        <Fa name="xmark" />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : o ? (
+                <>
+                  <strong>{assetName(o.kind)}</strong>
+                  <small>{size(o.kind, dimensions(o)[1], o)}</small>
+                  <Options
+                    item={o}
+                    data={data}
+                    patch={(patch, group) => applyOptions(patch, group)}
+                  />
+                  <div className="coords">
+                    {["x", "z", "angle"].map((k) => (
+                      <label key={k}>
+                        {k === "angle" ? "Angle °" : k.toUpperCase() + " (ft)"}
+                        <input
+                          disabled={k === "angle" && mounted(o.kind)}
+                          type="number"
+                          step="any"
+                          value={+o[k].toFixed(3)}
+                          onChange={(e) =>
+                            update(
+                              selected,
+                              {
+                                [k]: Math.max(
+                                  k === "angle" ? -360 : 0,
+                                  Math.min(
+                                    k === "angle"
+                                      ? 360
+                                      : k === "x"
+                                        ? data.width
+                                        : data.depth,
+                                    +e.target.value,
+                                  ),
+                                ),
+                              },
+                              k + selected,
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {o.kind === "peg" ? (
+                    <label>
+                      Finish
+                      <select
+                        aria-label="Finish"
+                        value={o.color}
+                        onChange={(e) =>
+                          update(selected, { color: e.target.value })
+                        }
+                      >
+                        <option value="#232627">Black</option>
+                        <option value="#ffffff">White</option>
+                      </select>
+                    </label>
+                  ) : (
+                    <label>
+                      Finish
+                      <input
+                        type="color"
+                        value={o.color}
+                        onChange={(e) =>
+                          update(
+                            selected,
+                            { color: e.target.value },
+                            "finish" + selected,
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                  <div className="toolRow">
+                    <button disabled={mounted(o.kind)} onClick={() => rotate()}>
+                      <Fa name="rotate-right" />
+                      Rotate
+                    </button>
+                    <Tool
+                      title="Duplicate"
+                      icon="copy"
+                      disabled={objects.length >= 300}
+                      onClick={duplicate}
+                    />
+                    <Tool title="Remove" icon="trash" onClick={remove} />
+                  </div>
+                  <button onClick={() => pick(-1)}>Room properties</button>
+                </>
+              ) : (
+                <>
+                  <strong>Room {room[0]}</strong>
+                  <small>{room[1]}</small>
+                  <label>
+                    Wall
+                    <select value={key} onChange={(e) => wall(e.target.value)}>
+                      <option value={room[0]}>All walls</option>
+                      {walls.map((s, i) => (
+                        <option value={s.key} key={s.key}>
+                          Wall {i + 1} · {s.l.toFixed(1)} ft
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Paint
                     <input
-                      disabled={k === "angle" && mounted(o.kind)}
-                      type="number"
-                      step="any"
-                      value={+o[k].toFixed(3)}
-                      onChange={(e) =>
-                        update(
-                          selected,
-                          {
-                            [k]: Math.max(
-                              k === "angle" ? -360 : 0,
-                              Math.min(
-                                k === "angle"
-                                  ? 360
-                                  : k === "x"
-                                    ? data.width
-                                    : data.depth,
-                                +e.target.value,
-                              ),
-                            ),
-                          },
-                          k + selected,
-                        )
-                      }
+                      type="color"
+                      value={colors[key] || colors[room[0]] || "#f9f6e8"}
+                      onChange={(e) => {
+                        const next = { ...colors };
+                        if (key === room[0])
+                          for (const w of walls) delete next[w.key];
+                        change(
+                          { colors: { ...next, [key]: e.target.value } },
+                          "paint" + key,
+                        );
+                      }}
                     />
                   </label>
-                ))}
-              </div>
-              {o.kind === "peg" ? (
-                <label>
-                  Finish
-                  <select
-                    aria-label="Finish"
-                    value={o.color}
-                    onChange={(e) =>
-                      update(selected, { color: e.target.value })
-                    }
-                  >
-                    <option value="#232627">Black</option>
-                    <option value="#ffffff">White</option>
-                  </select>
-                </label>
-              ) : (
-                <label>
-                  Finish
-                  <input
-                    type="color"
-                    value={o.color}
-                    onChange={(e) =>
-                      update(
-                        selected,
-                        { color: e.target.value },
-                        "finish" + selected,
-                      )
-                    }
-                  />
-                </label>
+                </>
               )}
-              <div className="toolRow">
-                <button disabled={mounted(o.kind)} onClick={() => rotate()}>
-                  <Fa name="rotate-right" />
-                  Rotate
-                </button>
-                <Tool
-                  title="Duplicate"
-                  icon="copy"
-                  disabled={objects.length >= 300}
-                  onClick={duplicate}
-                />
-                <Tool title="Remove" icon="trash" onClick={remove} />
-              </div>
-              <button onClick={() => pick(-1)}>Room properties</button>
-            </>
-          ) : (
-            <>
-              <strong>Room {room[0]}</strong>
-              <small>{room[1]}</small>
-              <label>
-                Wall
-                <select value={key} onChange={(e) => wall(e.target.value)}>
-                  <option value={room[0]}>All walls</option>
-                  {walls.map((s, i) => (
-                    <option value={s.key} key={s.key}>
-                      Wall {i + 1} · {s.l.toFixed(1)} ft
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Paint
-                <input
-                  type="color"
-                  value={colors[key] || colors[room[0]] || "#f9f6e8"}
-                  onChange={(e) => {
-                    const next = { ...colors };
-                    if (key === room[0])
-                      for (const w of walls) delete next[w.key];
-                    change(
-                      { colors: { ...next, [key]: e.target.value } },
-                      "paint" + key,
-                    );
-                  }}
-                />
-              </label>
-            </>
-          )}
-        </fieldset>
-        <b>Placement</b>
-        <SnapTools state={state} data={data} />
+            </fieldset>
+            <b>Placement</b>
+            <SnapTools state={state} data={data} />
+          </>
+        )}
       </div>
       <div className="roomStrip">
         {["", ...data.rooms.map((r) => r[0])].map((id) => (

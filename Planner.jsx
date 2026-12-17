@@ -18,6 +18,8 @@ async function request(path = base, body) {
         }
       : {},
   );
+  if (res.status === 409)
+    throw Error("This project changed elsewhere. Reload before deleting it.");
   if (!res.ok)
     throw Error(
       "Could not load or save the design. Check the fields and your session.",
@@ -37,6 +39,27 @@ export function usePlan(shared, data, active) {
     [busy, wait] = useState(shared ? "" : "Loading"),
     [dragging, drag] = useState(false);
   const selected = selection.at(-1) ?? -1;
+  const projects = React.useMemo(() => {
+    const byFile = new Map();
+    for (const v of list) {
+      if (!byFile.has(v.file))
+        byFile.set(v.file, {
+          file: v.file,
+          title: v.projectTitle || v.name,
+          versions: [],
+        });
+      const project = byFile.get(v.file);
+      project.versions.push(v);
+      if (v.version === 1) project.title = v.projectTitle || v.name;
+    }
+    return [...byFile.values()];
+  }, [list]);
+  const project = projects.find((p) => p.file === plan.file);
+  useEffect(() => {
+    if (!shared && plan.file)
+      sessionStorage.setItem("activeSpaceProject", plan.file);
+  }, [plan.file, shared]);
+
   function pick(i) {
     setSelection(i < 0 ? [] : [i]);
     if (i < 0) setMulti(false);
@@ -100,9 +123,11 @@ export function usePlan(shared, data, active) {
     let gone = false;
     request()
       .then(async (rows) => {
-        const recent = rows.length
-          ? await request(base + "/" + rows[0].id)
-          : empty;
+        const last =
+          rows.find(
+            (v) => v.file === sessionStorage.getItem("activeSpaceProject"),
+          ) || rows[0];
+        const recent = last ? await request(base + "/" + last.id) : empty;
         if (!gone) {
           reload(rows);
           load(recent);
@@ -180,30 +205,73 @@ export function usePlan(shared, data, active) {
       wait("");
     }
   }
-  function open(id) {
-    if (dirty && !confirm("Discard unsaved changes?")) return;
-    return run("Loading", async () =>
-      load(id ? await request(base + "/" + id) : empty),
-    );
+  async function persist(snapshot) {
+    const meta = await request(base, {
+      name: snapshot.name.trim() || empty.name,
+      file: snapshot.file,
+      objects: snapshot.objects,
+      colors: snapshot.colors,
+    });
+    reload((rows) => [meta, ...rows]);
+    return meta;
   }
-  function save(copy = false) {
+  async function flush() {
     const snapshot = live.current;
-    return run("Saving", async () => {
-      const title = snapshot.name.trim() || empty.name;
-      const meta = await request(base, {
-        name: title,
-        file: copy ? undefined : snapshot.file,
-        objects: snapshot.objects,
-        colors: snapshot.colors,
-      });
-      const changed = live.current !== snapshot;
-      replace({
-        ...live.current,
-        ...meta,
-        name: changed ? live.current.name : title,
-      });
-      reload((rows) => [meta, ...rows]);
-      mark(changed);
+    const meta = await persist(snapshot);
+    const changed = live.current !== snapshot;
+    replace({
+      ...live.current,
+      ...meta,
+      name: changed ? live.current.name : meta.name,
+    });
+    mark(changed);
+  }
+  function save() {
+    return run("Saving", flush);
+  }
+  function open(id) {
+    return run("Loading", async () => {
+      if (dirty) await flush();
+      load(await request(base + "/" + id));
+    });
+  }
+  function create(title, copy) {
+    return run("Loading", async () => {
+      if (dirty) await flush();
+      const { objects, colors } = copy ? live.current : empty;
+      const first = { name: title, objects, colors };
+      const meta = await persist(first);
+      load({ ...first, ...meta });
+    });
+  }
+  function manage(action, title) {
+    if (!project) return false;
+    return run("Loading", async () => {
+      const versions = project.versions;
+      const next = projects.find((p) => p !== project);
+      const fallback =
+        action === "delete" && next
+          ? await request(base + "/" + next.versions[0].id)
+          : empty;
+      const result = await request(
+        "/api/admin/space-projects/" + project.file,
+        {
+          action,
+          title,
+          latest: versions[0].id,
+          published: versions.filter((v) => v.published).map((v) => v.id),
+        },
+      );
+      if (action === "rename") {
+        reload((rows) =>
+          rows.map((v) =>
+            v.file === project.file ? { ...v, projectTitle: result.title } : v,
+          ),
+        );
+      } else {
+        reload((rows) => rows.filter((v) => v.file !== project.file));
+        load(fallback);
+      }
     });
   }
   useEffect(() => {
@@ -242,7 +310,10 @@ export function usePlan(shared, data, active) {
   }
   return {
     plan,
-    list,
+    projects,
+    project,
+    create,
+    manage,
     grid,
     setGrid,
     walls,
