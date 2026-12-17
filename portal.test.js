@@ -513,6 +513,33 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
+  await click("Render");
+  const render = page.getByRole("dialog", { name: "Render image" });
+  await render.getByRole("combobox", { name: "Space" }).selectOption("A");
+  await render.getByLabel("Camera angle").selectOption("Back left");
+  await render.getByLabel("Background").selectOption({ label: "Transparent" });
+  await render.getByLabel("Resolution").selectOption("1280");
+  if (
+    await page.evaluate(
+      () => !!document.createElement("canvas").getContext("webgl2"),
+    )
+  ) {
+    const [image] = await Promise.all([
+      page.waitForEvent("download"),
+      click("Download PNG"),
+    ]);
+    const png = sharp(await image.path());
+    const info = await png.metadata();
+    assert.deepEqual(
+      [info.format, info.width, info.height],
+      ["png", 1280, 720],
+    );
+    const alpha = (await png.stats()).channels[3];
+    assert.equal(alpha.min, 0);
+    assert.equal(alpha.max, 255);
+  } else await render.getByText(/WebGL 2 unavailable/).waitFor();
+  await page.keyboard.press("Escape");
+  await render.waitFor({ state: "hidden" });
   // A large desk is within snapping range of every wall in the 10 ft fixture.
   // Isolate keyboard rotation from automatic wall orientation.
   await page.getByRole("checkbox", { name: "Snap to walls" }).uncheck();

@@ -103,3 +103,9 @@ Drag an item in either view. In 3D, drag empty space to orbit. Set **Grid** to 3
 Sign in at `/admin` with the coordinator password and a blank username or `admin`. In **Accounts**, create a username and send the one-time setup link privately. Anyone with the link can claim that account for seven days or until it is used. The recipient sets a password of at least 12 characters and subsequently signs in with their username and password. Resetting a password invalidates current sessions and issues a fresh link. Disabling an account blocks access and retains its projects.
 
 Planners can see the imported building plan and manage their own projects. Existing projects belong to the coordinator. Every new save starts private. In **Versions**, owners can share a snapshot with all signed-in users or request public review independently. **Shared spaces** lets the coordinator preview requests, approve or decline them and withdraw published versions. Grant publishing access in **Accounts** to allow a planner to publish their own versions directly. Revoking permission or disabling the account leaves already published versions online until withdrawn.
+
+### Room renders
+
+In New space, select **Render** beside Save in either editor view. Choose the whole layout or a room, then pick a camera preset or adjust rotation and elevation. Individual rooms include furniture whose centers lie inside the room. Hide near walls for a cutaway view. Download a 16:9 PNG at 720p, 1080p or 4K. The preview and image use the current layout, including unsaved changes. Rendering does not publish a version or upload the PNG.
+
+Rendering requires WebGL 2. The browser chooses the graphics device. For Firefox on Apple silicon, keep hardware acceleration enabled in Settings → General → Performance. Check WebGL 2 in about:support if preview fails.

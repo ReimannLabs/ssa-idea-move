@@ -1,3 +1,4 @@
+import { Render } from "./Render.jsx";
 import React, { useState, useEffect } from "react";
 import { categories, AssetIcon, Assets, assetName, size } from "./Assets.jsx";
 import { SnapTools } from "./Planner.jsx";
@@ -562,6 +563,7 @@ export function Editor({
   children,
 }) {
   const [tracking, track] = useState(false);
+  const [rendering, render] = useState(false);
   const [tab, setTab] = useState("Assets"),
     [panel, setPanel] = useState(""),
     [help, setHelp] = useState(false);
@@ -800,6 +802,24 @@ export function Editor({
           <Fa name="floppy-disk" />
           <span>Save</span>
         </button>
+        <button
+          className="savePlan"
+          aria-label="Render"
+          title="Render image"
+          disabled={busy === "Loading"}
+          onClick={() => render(true)}
+        >
+          <Fa name="camera" />
+          <span>Render</span>
+        </button>
+        {rendering && (
+          <Render
+            data={data}
+            plan={plan}
+            active={active}
+            close={() => render(false)}
+          />
+        )}
         <div className="viewMode">
           {["3D", "2D"].map((m) => (
             <button key={m} aria-pressed={mode === m} onClick={() => toggle(m)}>

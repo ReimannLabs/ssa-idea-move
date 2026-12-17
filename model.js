@@ -3,19 +3,31 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export function mount(host, data, fallback, editor, internal = false) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+export function mount(
+  host,
+  data,
+  fallback,
+  editor,
+  internal = false,
+  capture = false,
+) {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    powerPreference: capture ? "high-performance" : "default",
+  });
   const canvas = renderer.domElement;
   host.append(canvas);
   canvas.setAttribute("aria-label", "Open roof model of five classrooms");
   canvas.addEventListener("webglcontextlost", fallback);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   let closed = false;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-60, 60, 60, -60, 0.1, 500);
   const controls = new OrbitControls(camera, canvas);
+  controls.enabled = !capture;
   controls.target.set(data.width / 2, 2, data.depth / 2);
   camera.position.set(114, 147, 56).add(controls.target);
   controls.maxPolarAngle = 1.35;
@@ -69,7 +81,7 @@ export function mount(host, data, fallback, editor, internal = false) {
     }
     return mesh(geo, color);
   }
-  slab(data.hall, 0xd9c6a5);
+  if (data.hall) slab(data.hall, 0xd9c6a5);
   for (const [id, , [x, z], points] of data.rooms) {
     floors[id] = slab(points, 0xadd4ca);
     const badge = document.createElement("span");
@@ -82,7 +94,12 @@ export function mount(host, data, fallback, editor, internal = false) {
   const groups = new Map(),
     paint = [],
     furniture = [];
-  for (const { x, z, u, v, l, type, room, key } of data.segments) {
+  const walls = [],
+    pending = [];
+  for (const [
+    index,
+    { x, z, u, v, l, type, room, key },
+  ] of data.segments.entries()) {
     function box(
       color,
       bottom,
@@ -101,9 +118,13 @@ export function mount(host, data, fallback, editor, internal = false) {
         );
       // Keep the architectural finish separate from glass, handles and door leaves.
       const painted = color !== oak && color !== 0xe8b45c && color !== 0x96ccdc;
-      const batch = painted ? key + ":" + color : color;
+      const batch = capture
+        ? index + ":" + color
+        : painted
+          ? key + ":" + color
+          : color;
       if (!groups.has(batch))
-        groups.set(batch, { geos: [], color, painted, room, key });
+        groups.set(batch, { geos: [], color, painted, room, key, u, v });
       groups.get(batch).geos.push(g);
     }
     const oak = 0xbd8050,
@@ -120,6 +141,7 @@ export function mount(host, data, fallback, editor, internal = false) {
           ),
         0xf9f6e8,
       );
+      if (capture) walls.push({ finish, u, v });
       paint.push({ finish, room, key, color: 0xf9f6e8 });
       box(frame, 8.9, 0.15, 0.69, l + 0.65);
       // Keep each room's top edge visible where two wall cores coincide.
@@ -142,8 +164,9 @@ export function mount(host, data, fallback, editor, internal = false) {
       }
     }
   }
-  for (const { color, geos, painted, room, key } of groups.values()) {
+  for (const { color, geos, painted, room, key, u, v } of groups.values()) {
     const finish = mesh(mergeGeometries(geos), color);
+    if (capture) walls.push({ finish, u, v });
     if (painted) paint.push({ finish, room, key, color });
     geos.forEach((g) => g.dispose());
   }
@@ -174,9 +197,9 @@ export function mount(host, data, fallback, editor, internal = false) {
     draw();
   }
   const observer = new ResizeObserver(resize);
-  observer.observe(host);
+  if (!capture) observer.observe(host);
   controls.addEventListener("change", draw);
-  resize();
+  if (!capture) resize();
   const ray = new T.Raycaster();
   let dragging, texture;
   function aim(e) {
@@ -278,6 +301,80 @@ export function mount(host, data, fallback, editor, internal = false) {
   }
   controls.addEventListener("start", stop);
   return {
+    images: () => Promise.all(pending),
+    frame({ yaw, tilt, cutaway, background, shadows }) {
+      const a = T.MathUtils.degToRad(yaw),
+        b = T.MathUtils.degToRad(tilt);
+      const direction = new T.Vector3(
+        Math.sin(a) * Math.cos(b),
+        Math.sin(b),
+        Math.cos(a) * Math.cos(b),
+      );
+      const bounds = new T.Box3().setFromObject(scene);
+      const center = bounds.getCenter(new T.Vector3());
+      camera.position.copy(center).addScaledVector(direction, 200);
+      camera.up.set(
+        -Math.sin(a) * Math.sin(b),
+        Math.cos(b),
+        -Math.cos(a) * Math.sin(b),
+      );
+      camera.lookAt(center);
+      camera.updateMatrixWorld();
+      // Fit all eight corners in camera space with a consistent safety margin.
+      const extent = bounds
+        .applyMatrix4(camera.matrixWorldInverse)
+        .getSize(new T.Vector3());
+      const h = Math.max(extent.y, (extent.x * 9) / 16) * 0.54;
+      Object.assign(camera, {
+        left: (-h * 16) / 9,
+        right: (h * 16) / 9,
+        top: h,
+        bottom: -h,
+        zoom: 1,
+      });
+      camera.updateProjectionMatrix();
+      for (const { finish, u, v } of walls)
+        finish.visible =
+          !cutaway || tilt === 90 || u * direction.z - v * direction.x >= -1e-6;
+      scene.background = background ? new T.Color(background) : null;
+      sun.castShadow = shadows;
+      sun.target.position.copy(center);
+      sun.position.copy(center).add(new T.Vector3(66, 140, -32));
+      const range = Math.max(12, bounds.getSize(new T.Vector3()).length() / 2);
+      Object.assign(sun.shadow.camera, {
+        left: -range,
+        right: range,
+        top: range,
+        bottom: -range,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+      renderer.setSize(800, 450, false);
+      draw();
+    },
+    png(width) {
+      const gl = renderer.getContext(),
+        height = (width * 9) / 16;
+      return new Promise((resolve, reject) => {
+        try {
+          renderer.setSize(width, height, false);
+          if (
+            gl.isContextLost() ||
+            gl.drawingBufferWidth !== width ||
+            gl.drawingBufferHeight !== height
+          )
+            throw Error();
+          renderer.render(scene, camera);
+          canvas.toBlob(
+            (blob) =>
+              blob && !gl.isContextLost() ? resolve(blob) : reject(Error()),
+            "image/png",
+          );
+        } finally {
+          renderer.setSize(800, 450, false);
+          draw();
+        }
+      });
+    },
     selection(i) {
       selected = i;
       mark();
@@ -339,10 +436,14 @@ export function mount(host, data, fallback, editor, internal = false) {
             screen.userData.index = i;
             screen.visible = false;
             group.add(screen);
+            let loaded;
+            if (capture)
+              pending.push(new Promise((resolve) => (loaded = resolve)));
             const texture = new T.TextureLoader().load(
               (editor || internal ? "/api/admin/media/" : "/api/media/") +
                 o.screen,
               () => {
+                loaded?.(true);
                 if (!group.parent || closed) return;
                 texture.colorSpace = T.SRGBColorSpace;
                 const ratio = texture.image.width / texture.image.height;
@@ -352,8 +453,10 @@ export function mount(host, data, fallback, editor, internal = false) {
                   1,
                 );
                 screen.visible = true;
-                draw();
+                if (!capture) draw();
               },
+              undefined,
+              () => loaded?.(false),
             );
             mat.map = texture;
           }
@@ -380,7 +483,7 @@ export function mount(host, data, fallback, editor, internal = false) {
       mark();
       for (const m of Object.values(floors))
         m.userData.badge.hidden = !!objects.length;
-      draw();
+      if (!capture) draw();
     },
     highlight(id) {
       for (const [key, m] of Object.entries(floors)) {
@@ -444,6 +547,7 @@ export function mount(host, data, fallback, editor, internal = false) {
       });
       sun.shadow.dispose();
       renderer.dispose();
+      if (capture) renderer.forceContextLoss();
       host.replaceChildren();
     },
   };
