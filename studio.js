@@ -187,8 +187,14 @@ export function installStudio(app, db, authenticated, list, signed) {
         req.body.square ? 960 : 2000,
       );
       db.prepare(
-        "INSERT INTO media(id,bytes,created,owner) VALUES(?,?,?,?)",
-      ).run(id, bytes, Date.now(), req.user.id);
+        "INSERT INTO media(id,bytes,created,owner,filename) VALUES(?,?,?,?,?)",
+      ).run(
+        id,
+        bytes,
+        Date.now(),
+        req.user.id,
+        req.file.originalname.replace(/\.[^.]+$/, "").slice(0, 140) + ".webp",
+      );
       res.json({ id });
     },
   );

@@ -3,6 +3,53 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+// Finishes are selected per furniture batch. Keep accent colors and display images intact.
+function finishFor(o, color) {
+  if (color === "#deb881") return "wood";
+  if (color === "#36444a") return "metal";
+  if (color !== o.color) return;
+  if (
+    [
+      "desk",
+      "bench",
+      "counter",
+      "meeting",
+      "round",
+      "shelf",
+      "bins",
+      "printer",
+    ].includes(o.kind)
+  )
+    return "wood";
+  if (
+    [
+      "blue",
+      "sofa",
+      "seat",
+      "armchair",
+      "cube",
+      "advisor",
+      "pair",
+      "island",
+    ].includes(o.kind)
+  )
+    return "fabric";
+  return "metal";
+}
+// Project by face normal in local feet so neighboring pieces share a grain scale.
+function mapFinish(geometry, kind) {
+  const { position: p, normal: n, uv } = geometry.attributes;
+  const span = kind === "fabric" ? 2.5 : 5;
+  for (let i = 0; i < p.count; i++) {
+    const side = Math.abs(n.getX(i)) > 0.7,
+      top = Math.abs(n.getY(i)) > 0.7;
+    uv.setXY(
+      i,
+      (side ? p.getZ(i) : p.getX(i)) / span,
+      (top ? p.getZ(i) : p.getY(i)) / span,
+    );
+  }
+}
 export function mount(
   host,
   data,
@@ -16,6 +63,42 @@ export function mount(
     antialias: true,
     powerPreference: capture ? "high-performance" : "default",
   });
+  const finishes = new Map();
+  async function applyFinishes(size) {
+    const entries = await Promise.all(
+      [...finishes].map(async ([name, set]) => {
+        if (!set[size])
+          set[size] = new T.TextureLoader()
+            .loadAsync("/finishes/" + name + size + ".webp")
+            .then((map) => {
+              if (closed) {
+                map.dispose();
+                return null;
+              }
+              map.wrapS = map.wrapT = T.RepeatWrapping;
+              map.anisotropy = Math.min(
+                4,
+                renderer.capabilities.getMaxAnisotropy(),
+              );
+              return map;
+            })
+            .catch(() => {
+              delete set[size];
+              return null;
+            });
+        return [set, await set[size]];
+      }),
+    );
+    if (closed) return false;
+    for (const [set, map] of entries) {
+      for (const mat of set.materials) {
+        if (!map) continue;
+        if (!mat.map) mat.needsUpdate = true;
+        mat.map = map;
+      }
+    }
+    return entries.every(([, map]) => map);
+  }
   const canvas = renderer.domElement;
   host.append(canvas);
   canvas.setAttribute("aria-label", "Open roof model of five classrooms");
@@ -270,7 +353,7 @@ export function mount(
     scene.remove(group);
     for (const m of group.children) {
       m.geometry.dispose();
-      m.material.map?.dispose();
+      if (!capture || m.material.isMeshBasicMaterial) m.material.map?.dispose();
       m.material.dispose();
     }
   }
@@ -302,6 +385,7 @@ export function mount(
   controls.addEventListener("start", stop);
   return {
     images: () => Promise.all(pending),
+    applyFinishes,
     frame({ yaw, tilt, cutaway, background, shadows }) {
       const a = T.MathUtils.degToRad(yaw),
         b = T.MathUtils.degToRad(tilt);
@@ -472,6 +556,15 @@ export function mount(
           }
           for (const [color, geos] of batches) {
             const m = mesh(mergeGeometries(geos), color);
+            const name = capture && finishFor(o, color);
+            if (name) {
+              mapFinish(m.geometry, name);
+              if (!finishes.has(name)) finishes.set(name, { materials: [] });
+              finishes.get(name).materials.push(m.material);
+              m.material.roughness =
+                name === "fabric" ? 0.95 : name === "wood" ? 0.62 : 0.47;
+              if (name === "metal") m.material.metalness = 0.32;
+            }
             m.userData.index = i;
             group.add(m);
             geos.forEach((g) => g.dispose());
@@ -529,6 +622,8 @@ export function mount(
     },
     dispose() {
       closed = true;
+      for (const set of finishes.values())
+        for (const n of [256, 2048]) set[n]?.then((map) => map?.dispose());
       for (const group of furniture) discard(group);
       stop();
       outlines.forEach(clearOutline);

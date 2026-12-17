@@ -183,6 +183,12 @@ function Plan({ data, active, select, state, readOnly }) {
 }
 import { Editor } from "./Editor.jsx";
 export function Space({ shared, onClose, user, internal = false }) {
+  const [entering, enter] = useState(!shared);
+  useEffect(() => {
+    if (shared) return;
+    const timer = setTimeout(() => enter(false), 650);
+    return () => clearTimeout(timer);
+  }, [shared]);
   const latest = useRef();
 
   const [data, set] = useState(),
@@ -212,7 +218,7 @@ export function Space({ shared, onClose, user, internal = false }) {
       );
   }, []);
   useEffect(() => {
-    if (!data || mode !== "3D") return;
+    if (entering || !data || mode !== "3D") return;
     let disposed = false;
     function fallback() {
       if (!disposed) {
@@ -244,7 +250,7 @@ export function Space({ shared, onClose, user, internal = false }) {
       viewer.current = null;
       loaded(false);
     };
-  }, [mode, data]);
+  }, [entering, mode, data]);
   useEffect(() => {
     viewer.current?.grid(state.grid);
   }, [state.grid]);
@@ -256,6 +262,15 @@ export function Space({ shared, onClose, user, internal = false }) {
     () => viewer.current?.selection(state.selection),
     [state.selection],
   );
+  if (!shared && (entering || (!notice && data === undefined)))
+    return (
+      <div className="floorEntry" role="status">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M5 5H59V59H5ZM5 36H25M32 5V21M32 32V59M32 26H59" />
+        </svg>
+        Opening Floorplans…
+      </div>
+    );
   if (user && !data)
     return (
       <div>
@@ -271,7 +286,7 @@ export function Space({ shared, onClose, user, internal = false }) {
   if (data === null)
     return (
       <div className="space">
-        <h1>Our new space</h1>
+        <h1>Floorplans</h1>
         <form
           className="page"
           onSubmit={async (e) => {
@@ -362,7 +377,7 @@ export function Space({ shared, onClose, user, internal = false }) {
   return (
     <div className="space">
       <div className="spaceHeading">
-        <h1>{shared ? shared.name : "Our new space"}</h1>
+        <h1>{shared ? shared.name : "Floorplans"}</h1>
         <div className="switcher">
           {["3D", "2D"].map((m) => (
             <button

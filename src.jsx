@@ -1,3 +1,4 @@
+import { Files as FileBrowser } from "./Files.jsx";
 import { Accounts, Community, MemberHome } from "./Members.jsx";
 import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
@@ -794,7 +795,7 @@ function Public() {
 }
 const sections = {
   project: ["Projects", Folder],
-  space: ["New space", () => <Fa name="cube" />],
+  space: ["Floorplans", () => <Fa name="cube" />],
   community: ["Shared spaces", () => <Fa name="people-group" />],
   accounts: ["Accounts", () => <Fa name="user-gear" />],
   meeting: ["Meetings", CalendarDays],
@@ -1355,6 +1356,18 @@ function Admin() {
                     </button>
                   </div>
                 </form>
+              ) : kind === "file" ? (
+                <FileBrowser
+                  items={items}
+                  api={api}
+                  upload={() => startEdit({})}
+                  remove={(i) =>
+                    confirm("Permanently delete " + i.title + "?") &&
+                    run(async () => {
+                      await api("admin/" + i.id, null, "DELETE");
+                    })
+                  }
+                />
               ) : (
                 <>
                   <div className="row spread">
@@ -1502,9 +1515,6 @@ function Admin() {
                           ) : (
                             <small>Draft</small>
                           ))}
-                        {kind === "file" && (
-                          <a href={"/api/admin/file/" + i.id}>Download</a>
-                        )}
                         {!upload && (
                           <button
                             className="outline"

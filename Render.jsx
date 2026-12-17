@@ -75,7 +75,11 @@ export function Render({ data, plan, active, close }) {
             ? plan.objects.filter((o) => inRoom(o, selected[3]))
             : plan.objects,
         });
-        const images = await scene.images();
+        const [images, ready] = await Promise.all([
+          scene.images(),
+          scene.applyFinishes(256),
+        ]);
+        if (!closed && !ready) warn("Some preview textures couldn’t load.");
         if (!closed) report((old) => (old === "Loading preview…" ? "" : old));
         if (!closed && images.includes(false))
           warn("Some TV images could not load. Those screens will be blank.");
@@ -100,8 +104,10 @@ export function Render({ data, plan, active, close }) {
   }, [settings, status, room]);
   async function download() {
     work(true);
+    const scene = view.current;
     try {
-      const scene = view.current;
+      if (!(await scene.applyFinishes(2048))) throw Error();
+      if (scene !== view.current) return;
       scene.frame(settings);
       const blob = await scene.png(width);
       if (scene !== view.current) return;
@@ -122,6 +128,10 @@ export function Render({ data, plan, active, close }) {
     } catch {
       warn("Couldn’t render this image. Try a lower resolution.");
     } finally {
+      if (scene === view.current) {
+        await scene.applyFinishes(256);
+        if (scene === view.current) scene.frame(settings);
+      }
       work(false);
     }
   }
@@ -147,7 +157,7 @@ export function Render({ data, plan, active, close }) {
             <div ref={host} />
             {status && <span role="status">{status}</span>}
           </div>
-          <small>Rendered on this device · PNG · 16∶9</small>
+          <small>800 × 450 preview · High-resolution textures on export</small>
           {error && <p role="alert">{error}</p>}
         </div>
         <fieldset disabled={busy}>

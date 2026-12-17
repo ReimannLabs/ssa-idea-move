@@ -1,3 +1,4 @@
+import { inventory } from "./inventory.js";
 import { accounts } from "./accounts.js";
 import { recordDeployment, usage, designs } from "./planning.js";
 import { compress, extra, extraKinds, installStudio } from "./studio.js";
@@ -145,6 +146,7 @@ app.get("/api/admin/space", signed, (req, res) => {
   res.json(row ? JSON.parse(row.plan) : null);
 });
 app.use("/api/admin", authenticated);
+inventory(app, db, list);
 app.post("/api/admin/space", limit(8), (req, res) => {
   let plan;
   try {

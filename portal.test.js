@@ -95,7 +95,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.equal(await page.locator(".loginPhoto img").count(), 8);
   await fill("password", password);
   await click("Sign in");
-  await click("New space");
+  await click("Floorplans");
   await page.getByText("Or paste layout data").click();
   await fill("code", "incorrect");
   await click("Import layout");
@@ -225,6 +225,20 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.setInputFiles("input[type=file]", "public/hero/1.jpg");
   await click("Upload");
   await page.locator("article").getByText("1.webp").waitFor();
+  await click("List");
+  await click("Preview private.txt");
+  await page.getByRole("dialog").getByText("notes").waitFor();
+  await page.keyboard.press("Escape");
+  await click("Columns");
+  await click("Preview 1.webp");
+  await page.locator(".fileDetail img").waitFor();
+  await click("Grid");
+  await click("All site files");
+  await page
+    .locator(".fileRows small")
+    .filter({ hasText: "Surveys /" })
+    .first()
+    .waitFor();
   await click("Updates");
   await click("New update");
   await fill("title", "Room plans");
@@ -665,6 +679,30 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await page.request.get(base + "/api/admin/designs/" + workshopSave.id)
   ).json();
   assert.deepEqual(restored.objects, workshop);
+  const assets = await (
+    await page.request.get(base + "/api/admin/site-files")
+  ).json();
+  assert.ok(
+    assets
+      .find((f) => f.id === tvUpload.id)
+      .locations.some((x) => x.includes("TV (item 4)")),
+  );
+  for (const section of [
+    "Surveys",
+    "Floorplans",
+    "Projects",
+    "Site settings",
+    "Pages",
+  ])
+    assert.ok(
+      assets.some((f) => f.locations.some((x) => x.startsWith(section + " /"))),
+      section,
+    );
+  assert.equal(
+    (await fetch(base + "/api/admin/site-image/" + tvUpload.id)).status,
+    401,
+  );
+  assert.equal((await fetch(base + "/api/admin/site-files")).status, 401);
   assert.equal((await fetch(screenUrl)).status, 404);
   await post("designs/" + workshopSave.id, { published: true });
   assert.equal((await fetch(screenUrl)).status, 200);

@@ -348,7 +348,7 @@ export function MemberHome({ api, user }) {
                 edit(true);
               }}
             >
-              <Fa name="cube" /> Open planner
+              <Fa name="cube" /> Open Floorplans
             </button>
           </div>
           <Community api={api} />

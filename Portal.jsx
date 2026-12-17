@@ -282,10 +282,12 @@ export function Policy({ privacy }) {
           <h2>Planner accounts</h2>
           <p>
             We store usernames, salted password hashes, uploaded images and
-            saved layouts. Shared versions show your username and layout to
-            signed-in members. Review requests give the coordinator access to
-            the submitted version. Published versions and their screen images
-            are public. New versions start private.
+            saved layouts. The coordinator can view uploaded images, including
+            TV images from private floorplans, and see their file locations.
+            Shared versions show your username and layout to signed-in members.
+            Review requests give the coordinator access to the submitted
+            version. Published versions and their screen images are public. New
+            versions start private.
           </p>
           <h2>Usage and storage</h2>
           <p>

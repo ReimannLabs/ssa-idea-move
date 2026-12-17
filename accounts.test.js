@@ -79,6 +79,8 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   await alice(accounts, undefined, 403);
   await alice("admin", undefined, 403);
   await alice("admin/space", {}, 403);
+  for (const path of ["site-files", "site-layout", "site-image/test"])
+    await alice("admin/" + path, undefined, 403);
   await guest("community", undefined, 401);
   const draft = { name: "Studio", objects: [], colors: {} };
   const first = await alice(designs, draft);

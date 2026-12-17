@@ -49,9 +49,9 @@ Sign in at /admin and choose Surveys, then **Review data**. Responses also has a
 4. Choose Fullscreen if supported. On your Apple device, open Control Center, choose Screen Mirroring and select the AirPlay receiver. Hide notifications and stop mirroring before switching back to private pages.
 5. Results refresh about every two seconds. If the survey closes, the session expires or the connection fails, the display hides results. Close the tab when finished.
 
-## New space
+## Floorplans
 
-Open **New space** in the coordinator sidebar or go to `/admin#new-space`. Import the private .layout file once. The file is compressed JSON, so treat it as a private drawing. The server stores the plan in SQLite on the NAS. Keep the file and backups outside the public repository.
+Open **Floorplans** in the coordinator sidebar or go to `/admin#new-space`. Import the private .layout file once. The file is compressed JSON, so treat it as a private drawing. The server stores the plan in SQLite on the NAS. Keep the file and backups outside the public repository.
 
 Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights persist between views. The plan works without WebGL. Dimensions, wall heights, materials and door swings are illustrative.
 
@@ -64,9 +64,9 @@ Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights pers
 - **Documents** stores rich text in SQLite. The searchable catalog uses Google Fonts metadata from @expo-google-fonts/font-directory 0.4.95. First use downloads the regular or first available face from fonts.gstatic.com on the server. SQLite caches it across restarts. The browser uses only the signed-in app endpoint. Bold and italic may be synthesized.
 - **Images** in new uploads are optimized as WebP on the server. Keep original source files separately. Profile and question images use a square crop. Banners keep their aspect ratio. Transfer percentages for batches are estimated from file sizes. Compression uses processing stages. Uploaded images remain private until referenced by published content. Protect the database and its backups.
 
-## New space · Planner revamp
+## Floorplans · Planner revamp
 
-In **New space**, select a room and change a single wall or all its walls. Add furniture and position it in either view, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per center pair or four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
+In **Floorplans**, select a room and change a single wall or all its walls. Add furniture and position it in either view, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per center pair or four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
 
 Wall TVs, pegboards and counters stay on a solid classroom wall, including when grid snapping is off. Use **Mounted wall** to change sides. **Stretch to fit wall** sizes a counter to its uninterrupted wall segment, allowing for trim. Set wall TV diagonals from 24 to 80 inches. Both rolling and mounted TVs accept images. Publishing a design makes its screen images public.
 
@@ -106,6 +106,15 @@ Planners can see the imported building plan and manage their own projects. Exist
 
 ### Room renders
 
-In New space, select **Render** beside Save in either editor view. Choose the whole layout or a room, then pick a camera preset or adjust rotation and elevation. Individual rooms include furniture whose centers lie inside the room. Hide near walls for a cutaway view. Download a 16:9 PNG at 720p, 1080p or 4K. The preview and image use the current layout, including unsaved changes. Rendering does not publish a version or upload the PNG.
+In Floorplans, select **Render** beside Save in either editor view. Choose the whole layout or a room, then pick a camera preset or adjust rotation and elevation. Individual rooms include furniture whose centers lie inside the room. Hide near walls for a cutaway view. Download a 16:9 PNG at 720p, 1080p or 4K. The preview and image use the current layout, including unsaved changes. Rendering does not publish a version or upload the PNG.
 
 Rendering requires WebGL 2. The browser chooses the graphics device. For Firefox on Apple silicon, keep hardware acceleration enabled in Settings → General → Performance. Check WebGL 2 in about:support if preview fails.
+
+## Site files and render materials
+
+**Files → Library** shows private file uploads. **All site files** also includes gallery photos, the imported building plan, profile pictures, survey, document and page images, TV images and unattached media. Only coordinators can access the inventory. This includes TV images from private versions and the corresponding project and version labels. Select a file to see all its locations. Library files can be deleted here. Manage embedded images in their source editors. CSV response imports retain the parsed answers, not the original file. Client-side PNG exports stay on the user's device.
+
+The preview uses 256 px textures. PNG export loads 2048 px textures for finishes used in the scene. The editor uses solid colors. Grayscale WebP maps in public/finishes are adapted from Poly Haven [CC0](https://polyhaven.com/license) diffuse maps.
+
+- [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios Savva and Rico Cilliers
+- [Denim Fabric](https://polyhaven.com/a/denim_fabric) and [Metal Plate](https://polyhaven.com/a/metal_plate) by Rob Tuytel
