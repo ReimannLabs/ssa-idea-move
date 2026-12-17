@@ -491,6 +491,33 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   ).json();
   assert.equal((await fetch(base + "/api/designs/" + second.id)).status, 404);
   assert.equal((await (await fetch(base + "/api/designs")).json()).length, 1);
+  await page.goto(base + "/admin#new-space");
+  await page.reload();
+  await page.getByText(/v2 · Saved/).waitFor();
+  await click("2D");
+  await click("Add Workbench");
+  await page.keyboard.press("r");
+  await page.keyboard.press("Control+d");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Control+z");
+  await page.getByText(/v3 · Saved/).waitFor({ timeout: 8000 });
+  const [latest] = await (
+    await page.request.get(base + "/api/admin/designs")
+  ).json();
+  assert.equal(latest.file, first.id);
+  assert.equal((await fetch(base + "/api/designs/" + latest.id)).status, 404);
+  await page.reload();
+  await page.getByText(/v3 · Saved/).waitFor();
+  await click("2D");
+  assert.equal(await page.locator(".movable").count(), 2);
+  await click("Versions");
+  await page
+    .locator(".saves button")
+    .filter({ hasText: "Sample · v1" })
+    .click();
+  await page.getByText(/v1 · Saved/).waitFor();
+  assert.equal(await page.locator(".movable").count(), 1);
+  await click("Back to projects");
   await post("designs/" + first.id, { published: false });
   assert.equal((await fetch(endpoint)).status, 404);
   assert.equal((await fetch(base + "/api/admin/usage")).status, 401);

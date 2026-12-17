@@ -183,15 +183,17 @@ export function designs(app, db, authenticated) {
         )
         .get(file);
     if (file && !last) return res.sendStatus(400);
-    const id = randomUUID();
+    const id = randomUUID(),
+      created = Date.now(),
+      version = (last?.version || 0) + 1;
     db.prepare(
       "INSERT INTO designs(id,file,name,version,created,body) VALUES(?,?,?,?,?,?)",
     ).run(
       id,
       file || id,
       name.trim(),
-      (last?.version || 0) + 1,
-      Date.now(),
+      version,
+      created,
       JSON.stringify({
         colors,
         objects: objects.map(({ kind, x, z, angle, color }) => ({
@@ -203,7 +205,14 @@ export function designs(app, db, authenticated) {
         })),
       }),
     );
-    res.json({ id });
+    res.json({
+      id,
+      created,
+      version,
+      name: name.trim(),
+      file: file || id,
+      published: 0,
+    });
   });
   app.post("/api/admin/designs/:id", authenticated, (req, res) => {
     const published = req.body.published === true;

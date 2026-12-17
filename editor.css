@@ -1,0 +1,497 @@
+body:has(.plannerApp) {
+  overflow: hidden;
+}
+.dashboard:has(.plannerApp) > .bar,
+.dashboard:has(.plannerApp) > .workspace > nav {
+  display: none;
+}
+.admin .plannerApp {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-columns: clamp(222px, 18vw, 274px) minmax(0, 1fr) clamp(
+      238px,
+      18vw,
+      280px
+    );
+  grid-template-rows: 68px minmax(0, 1fr) 60px;
+  background: white;
+  color: #192f29;
+  --line: #dfe6e3;
+  --pine: #006344;
+  font:
+    14px/1.4 Roboto,
+    sans-serif;
+  text-align: left;
+}
+.plannerApp button,
+.plannerApp input,
+.plannerApp select {
+  font:
+    500 13px/1.3 Roboto,
+    sans-serif;
+  min-height: 34px;
+  padding: 7px 9px;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  margin: 0;
+  min-width: 0;
+  box-shadow: none;
+  height: auto;
+  transition:
+    background 0.14s,
+    border-color 0.14s;
+}
+.plannerApp button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+}
+.plannerApp button:hover:enabled {
+  background: #eff6f3;
+  border-color: #b3cfc2;
+  transform: none;
+}
+.plannerApp button:disabled {
+  opacity: 0.45;
+}
+.plannerApp button[aria-pressed="true"] {
+  background: #e2f3eb;
+  color: var(--pine);
+}
+.plannerApp .primary,
+.plannerApp .viewMode button[aria-pressed="true"],
+.plannerApp .primary:hover:enabled {
+  background: var(--pine);
+  color: white;
+}
+.plannerApp small {
+  display: block;
+  color: #596e66;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+.plannerApp .symbol {
+  font-size: 14px;
+}
+.planTop,
+.viewMode,
+.toolRow,
+.planTabs,
+.roomStrip,
+.plannerApp .tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.planTop {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding: 0 16px;
+}
+.planTop button,
+.planTabs button,
+.roomStrip button,
+.tools button {
+  border-color: transparent;
+}
+.planMark {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--pine);
+  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  margin: 0 6px;
+}
+.planMark .symbol {
+  font-size: 20px;
+}
+.planTitle {
+  flex: 1;
+  min-width: 0;
+}
+.plannerApp .planTitle input {
+  display: block;
+  width: min(100%, 400px);
+  padding: 0;
+  border: none;
+  min-height: 23px;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.planTitle small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planTop .savePlan {
+  border-color: var(--line);
+  padding-inline: 14px;
+}
+.viewMode {
+  background: #eff3f1;
+  padding: 3px;
+  border-radius: 9px;
+  margin-left: 10px;
+  gap: 1px;
+}
+.viewMode button {
+  background: transparent;
+  min-height: 30px;
+  padding-inline: 16px;
+}
+.library,
+.inspector {
+  grid-row: 2/4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.library {
+  border-right: 1px solid var(--line);
+}
+.planTabs {
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.planTabs button {
+  flex: 1;
+  height: 44px;
+  border-radius: 0;
+  color: #62736d;
+}
+.plannerApp .planTabs button[aria-pressed="true"] {
+  border-bottom: 2px solid var(--pine);
+  background: white;
+}
+.assetPanel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.assetPanel > small {
+  padding: 12px 14px 0;
+}
+.assetSearch {
+  position: relative;
+  margin: 10px 12px;
+}
+.assetSearch .symbol {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  color: #688075;
+}
+.assetSearch input {
+  width: 100%;
+  padding-left: 32px;
+}
+.assetTiles,
+.saves,
+.inspector {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.assetTiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 12px 14px;
+}
+.assetTiles button {
+  flex-direction: column;
+  font-size: 12px;
+  background: #f7f9f8;
+  padding: 8px 2px;
+}
+.assetIcon {
+  display: block;
+  width: 100%;
+  height: clamp(56px, 7vh, 82px);
+}
+.assetTip,
+.keyGuide,
+.planNotice {
+  position: fixed;
+  z-index: 5;
+  width: 250px;
+  background: white;
+  border-radius: 13px;
+  box-shadow: 0 10px 32px #122d2526;
+  border: 1px solid var(--line);
+  padding: 15px;
+}
+.assetTip {
+  pointer-events: none;
+}
+.assetTip svg {
+  height: 115px;
+  background: #f3f7f5;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+.plannerApp .assetTip p {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 5px 0 9px;
+  color: #41564e;
+}
+.keyGuide {
+  right: 124px;
+  top: 60px;
+  width: min(310px, 95vw);
+}
+.keyGuide button {
+  float: right;
+  min-height: 26px;
+  padding: 4px;
+}
+.keyGuide > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.keyGuide kbd {
+  background: #f0f4f2;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.saves,
+.inspector,
+.inspector fieldset,
+.inspector .snapTools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.saves button:not(.primary, .toolRow button) {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.saves a {
+  font-size: 13px;
+  text-align: center;
+}
+.inspector {
+  grid-column: 3;
+  border-left: 1px solid var(--line);
+  padding: 18px;
+}
+.inspector fieldset,
+.inspector .snapTools {
+  margin: 0 0 6px;
+  border: 0;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+  min-width: 0;
+  align-items: stretch;
+  background: none;
+  border-radius: 0;
+  flex-wrap: nowrap;
+}
+.inspector .snapTools {
+  border-bottom: none;
+}
+.inspector strong {
+  font-size: 17px;
+}
+.inspector strong + small {
+  margin-top: -9px;
+}
+.inspector label {
+  font:
+    500 12px/1.5 Roboto,
+    sans-serif;
+  color: #50645c;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.inspector .snapTools label {
+  display: flex;
+}
+.inspector .snapTools select {
+  margin-left: auto;
+}
+.inspector input:not([type="checkbox"]),
+.inspector select:not(.snapTools select) {
+  width: 100%;
+  color: #1b3029;
+}
+.inspector input[type="color"] {
+  height: 36px;
+  padding: 3px;
+}
+.inspector input[type="checkbox"] {
+  min-height: 16px;
+  accent-color: var(--pine);
+}
+.coords {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.coords input {
+  padding: 5px;
+}
+.toolRow button:first-child {
+  flex: 1;
+}
+.toolRow button[title="Remove"] {
+  color: #ae3838;
+}
+.planStage,
+.roomStrip {
+  grid-column: 2;
+  position: relative;
+  min-height: 0;
+}
+.plannerApp .scene {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+.planNotice {
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, 94vw);
+}
+.plannerApp .tools {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  gap: 0;
+  padding: 3px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.roomStrip {
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  gap: 3px;
+}
+.roomStrip button {
+  display: block;
+  padding-inline: clamp(5px, 0.8vw, 14px);
+}
+.mobilePlan {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .roomStrip span {
+    display: none;
+  }
+}
+@media (max-width: 880px) {
+  .admin .plannerApp {
+    grid-template-columns: 100%;
+    grid-template-rows: 60px minmax(0, 1fr) 48px 50px;
+  }
+  .planStage,
+  .roomStrip {
+    grid-column: 1;
+  }
+  .mobilePlan {
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px;
+  }
+  .mobilePlan button {
+    flex: 1;
+  }
+  .library,
+  .inspector {
+    display: none;
+    position: absolute;
+    top: 60px;
+    bottom: 98px;
+    background: white;
+    width: min(270px, 94vw);
+    z-index: 3;
+    box-shadow: 0 8px 20px #132d251c;
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .inspector {
+    right: 0;
+  }
+  [data-panel="Library"] .library,
+  [data-panel="Properties"] .inspector {
+    display: flex;
+  }
+  .planTop {
+    padding: 0 4px;
+    gap: 1px;
+  }
+  .planTop button,
+  .planTop .savePlan {
+    padding: 6px;
+  }
+  .planMark,
+  .savePlan span:not(.symbol) {
+    display: none;
+  }
+  .viewMode {
+    margin-left: 3px;
+  }
+  .keyGuide {
+    right: 5px;
+  }
+  .roomStrip button {
+    min-width: 31px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .planTop button[title="Keyboard shortcuts"] {
+    display: none;
+  }
+  .plannerApp .planTitle input {
+    font-size: 14px;
+  }
+  .planTitle small {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plannerApp .assetTip,
+  .plannerApp .keyGuide,
+  .plannerApp .saves,
+  .plannerApp fieldset,
+  .plannerApp .assetPanel {
+    animation: planReveal 0.17s cubic-bezier(0.2, 0.7, 0.25, 1);
+  }
+  @keyframes planReveal {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}
+.admin .plannerApp small,
+.admin .plannerApp .planTitle small[role="status"]:not(:empty) {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  font-weight: 400;
+  color: #52695f;
+}
+.admin .plannerApp .assetPanel > small {
+  padding: 12px 14px 0;
+}

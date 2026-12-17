@@ -194,6 +194,7 @@ export function mount(host, data, fallback, editor) {
     canvas.setPointerCapture(e.pointerId);
     controls.enabled = false;
     editor.current.pick(i);
+    editor.current.startDrag();
     dragging = {
       i,
       pointer: e.pointerId,
@@ -218,6 +219,7 @@ export function mount(host, data, fallback, editor) {
   function release(e) {
     if (dragging?.pointer !== e.pointerId) return;
     dragging = null;
+    editor.current.endDrag();
     controls.enabled = true;
     canvas.style.cursor = "";
   }
@@ -238,7 +240,26 @@ export function mount(host, data, fallback, editor) {
       m.material.dispose();
     }
   }
+  let focusFrame,
+    selected = -1;
+  const outline = new T.BoxHelper(undefined, 0x006245);
+  outline.raycast = () => {};
+  outline.visible = false;
+  scene.add(outline);
+  function mark() {
+    outline.visible = !!furniture[selected];
+    if (outline.visible) outline.setFromObject(furniture[selected]);
+  }
+  function stop() {
+    cancelAnimationFrame(focusFrame);
+  }
+  controls.addEventListener("start", stop);
   return {
+    selection(i) {
+      selected = i;
+      mark();
+      draw();
+    },
     grid(step) {
       if (!editor) return;
       if (step && !texture) {
@@ -293,6 +314,7 @@ export function mount(host, data, fallback, editor) {
         group.rotation.y = (-o.angle * Math.PI) / 180;
         group.position.set(o.x, 0, o.z);
       });
+      mark();
       for (const m of Object.values(floors))
         m.userData.badge.hidden = !!objects.length;
       draw();
@@ -304,9 +326,31 @@ export function mount(host, data, fallback, editor) {
         );
         m.userData.badge.classList.toggle("selected", key === id);
       }
-      draw();
+      stop();
+      const start = performance.now(),
+        from = controls.target.clone(),
+        zoom = camera.zoom;
+      const target =
+        floors[id]?.userData.pos.clone().setY(2) ??
+        new T.Vector3(data.width / 2, 2, data.depth / 2);
+      const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function focus() {
+        const t = instant
+          ? 1
+          : 1 - (1 - Math.min(1, (performance.now() - start) / 320)) ** 3;
+        const next = from.clone().lerp(target, t);
+        camera.position.add(next.clone().sub(controls.target));
+        controls.target.copy(next);
+        camera.zoom = T.MathUtils.lerp(zoom, id ? 2.15 : 1, t);
+        camera.updateProjectionMatrix();
+        controls.update();
+        draw();
+        if (t < 1) focusFrame = requestAnimationFrame(focus);
+      }
+      focus();
     },
     zoom(f) {
+      stop();
       if (!f) controls.reset();
       else
         camera.zoom = T.MathUtils.clamp(
@@ -318,6 +362,9 @@ export function mount(host, data, fallback, editor) {
       draw();
     },
     dispose() {
+      stop();
+      outline.geometry.dispose();
+      outline.material.dispose();
       if (editor)
         for (const [event, handler] of Object.entries(listeners))
           canvas.removeEventListener(event, handler, true);

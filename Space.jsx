@@ -1,5 +1,5 @@
 import { catalog } from "./furniture.js";
-import { usePlan, SnapTools, Versions, Arrange, Symbols } from "./Planner.jsx";
+import { usePlan, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
 import { Fa } from "./Icons.jsx";
 import "./space.css";
@@ -163,7 +163,8 @@ function Plan({ data, active, select, state, readOnly }) {
     </svg>
   );
 }
-export function Space({ shared }) {
+import { Editor } from "./Editor.jsx";
+export function Space({ shared, onClose }) {
   const state = usePlan(shared);
   const latest = useRef();
   latest.current = state;
@@ -172,6 +173,7 @@ export function Space({ shared }) {
     [active, select] = useState(""),
     [notice, warn] = useState(""),
     [ready, loaded] = useState(false);
+  latest.current.active = active;
   const frame = useRef(),
     viewer = useRef();
   useEffect(() => {
@@ -207,7 +209,8 @@ export function Space({ shared }) {
             fallback,
             shared ? null : latest,
           );
-          viewer.current.highlight(active);
+          viewer.current.highlight(latest.current.active);
+          viewer.current.selection(latest.current.selected);
           viewer.current.furnish(latest.current.plan);
           viewer.current.grid(latest.current.grid);
           loaded(true);
@@ -228,6 +231,7 @@ export function Space({ shared }) {
   useEffect(() => {
     viewer.current?.furnish(state.plan);
   }, [state.plan.objects, state.plan.colors]);
+  useEffect(() => viewer.current?.selection(state.selected), [state.selected]);
   if (data === null)
     return (
       <div className="space">
@@ -271,6 +275,53 @@ export function Space({ shared }) {
         </form>
       </div>
     );
+  const scene = data && (
+    <div className="scene">
+      {mode === "3D" ? (
+        <>
+          <div className="viewport" ref={frame} />
+          {!ready && <small>Building model…</small>}
+          <div className="tools">
+            {[
+              ["minus", "Zoom out", 0.8],
+              ["plus", "Zoom in", 1.25],
+              ["rotate-left", "Reset view", 0],
+            ].map(([icon, title, f]) => (
+              <button
+                key={icon}
+                title={title}
+                aria-label={title}
+                onClick={() => viewer.current?.zoom(f)}
+              >
+                <Fa name={icon} />
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Plan
+          state={state}
+          readOnly={!!shared}
+          data={data}
+          active={active}
+          select={select}
+        />
+      )}
+    </div>
+  );
+  if (data && !shared)
+    return (
+      <Editor
+        {...{ state, data, active, select, mode, notice, onClose }}
+        toggle={(m) => {
+          state.endDrag();
+          warn("");
+          show(m);
+        }}
+      >
+        {scene}
+      </Editor>
+    );
   return (
     <div className="space">
       <div className="spaceHeading">
@@ -292,46 +343,9 @@ export function Space({ shared }) {
         </div>
       </div>
       {notice && <p role="status">{notice}</p>}
-      {data && !shared && (
-        <>
-          <Versions state={state} />
-          <SnapTools state={state} data={data} />
-        </>
-      )}
       {data ? (
         <div className="studio">
-          <div className="scene">
-            {mode === "3D" ? (
-              <>
-                <div className="viewport" ref={frame} />
-                {!ready && <small>Building model…</small>}
-                <div className="tools">
-                  {[
-                    ["minus", "Zoom out", 0.8],
-                    ["plus", "Zoom in", 1.25],
-                    ["rotate-left", "Reset view", 0],
-                  ].map(([icon, title, f]) => (
-                    <button
-                      key={icon}
-                      title={title}
-                      aria-label={title}
-                      onClick={() => viewer.current?.zoom(f)}
-                    >
-                      <Fa name={icon} />
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <Plan
-                state={state}
-                readOnly={!!shared}
-                data={data}
-                active={active}
-                select={select}
-              />
-            )}
-          </div>
+          {scene}
           <aside>
             <h2>Five classrooms</h2>
             <p>
@@ -361,7 +375,7 @@ export function Space({ shared }) {
       ) : (
         !notice && "Loading layout…"
       )}
-      {data && !shared && <Arrange active={active} state={state} data={data} />}
+
       {shared && (
         <p>
           {shared.objects.length} items ·{" "}

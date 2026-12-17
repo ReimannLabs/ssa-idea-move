@@ -19,7 +19,7 @@ async function request(path = base, body) {
     );
   return res.json();
 }
-const empty = { name: "", objects: [], colors: {} };
+const empty = { name: "Untitled design", objects: [], colors: {} };
 export function usePlan(shared) {
   const [grid, setGrid] = useState(shared ? 0 : 1),
     [walls, setWalls] = useState(!shared);
@@ -28,307 +28,197 @@ export function usePlan(shared) {
     [error, warn] = useState(""),
     [dirty, mark] = useState(false),
     [selected, pick] = useState(-1),
-    [busy, wait] = useState(false);
-  async function run(fn) {
-    try {
-      wait(true);
-      warn("");
-      await fn();
-      reload(await request());
-    } catch (e) {
-      warn(e.message);
-    } finally {
-      wait(false);
-    }
-  }
-  useEffect(() => {
-    if (!shared) run(async () => {});
-  }, []);
-  function change(patch) {
-    mark(true);
-    set((prev) => ({ ...prev, ...patch }));
-  }
-  function update(i, patch) {
-    mark(true);
-    set((prev) => ({
-      ...prev,
-      objects: prev.objects.map((o, j) => (i === j ? { ...o, ...patch } : o)),
-    }));
+    [busy, wait] = useState(shared ? "" : "Loading"),
+    [dragging, drag] = useState(false);
+  const history = useRef({ past: [], future: [] }),
+    lock = useRef(false),
+    live = useRef(plan);
+  function replace(next) {
+    live.current = next;
+    set(next);
   }
   function load(p) {
-    set(p);
-    mark(false);
+    history.current = { past: [], future: [] };
+    replace(p);
     pick(-1);
+    mark(false);
+    warn("");
+  }
+  useEffect(() => {
+    if (shared) return;
+    let gone = false;
+    request()
+      .then(async (rows) => {
+        const recent = rows.length
+          ? await request(base + "/" + rows[0].id)
+          : empty;
+        if (!gone) {
+          reload(rows);
+          load(recent);
+        }
+      })
+      .catch((e) => {
+        if (!gone) warn(e.message);
+      })
+      .finally(() => {
+        if (!gone) wait("");
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  function commit(patch, group) {
+    const h = history.current;
+    const now = performance.now();
+    if (
+      !group ||
+      group !== h.group ||
+      (!group.startsWith("drag") && now - h.time > 650)
+    ) {
+      h.past.push(live.current);
+      if (h.past.length > 80) h.past.shift();
+    }
+    h.group = group;
+    h.time = now;
+    h.future = [];
+    replace({ ...live.current, ...patch });
+    mark(true);
+    warn("");
+  }
+  function travel(back) {
+    const h = history.current,
+      from = back ? h.past : h.future,
+      to = back ? h.future : h.past;
+    if (!from.length) return;
+    const { name, objects, colors } = from.pop();
+    to.push(live.current);
+    h.group = null;
+    replace({ ...live.current, name, objects, colors });
+    mark(true);
+    pick(-1);
+    warn("");
+  }
+  function update(i, patch, group) {
+    commit(
+      {
+        objects: live.current.objects.map((o, j) =>
+          i === j ? { ...o, ...patch } : o,
+        ),
+      },
+      group,
+    );
+  }
+  function endDrag() {
+    history.current.group = null;
+    drag(false);
+  }
+  async function run(label, fn) {
+    if (lock.current || busy) return false;
+    lock.current = true;
+    wait(label);
+    warn("");
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      warn(e.message);
+      return false;
+    } finally {
+      lock.current = false;
+      wait("");
+    }
   }
   function open(id) {
-    if (!dirty || confirm("Discard unsaved changes?"))
-      run(async () => load(id ? await request(base + "/" + id) : empty));
+    if (dirty && !confirm("Discard unsaved changes?")) return;
+    return run("Loading", async () =>
+      load(id ? await request(base + "/" + id) : empty),
+    );
   }
-  function save(copy) {
-    run(async () => {
-      const r = await request(base, {
-        ...plan,
-        file: copy ? undefined : plan.file,
+  function save(copy = false) {
+    const snapshot = live.current;
+    return run("Saving", async () => {
+      const title = snapshot.name.trim() || empty.name;
+      const meta = await request(base, {
+        name: title,
+        file: copy ? undefined : snapshot.file,
+        objects: snapshot.objects,
+        colors: snapshot.colors,
       });
-      load(await request(base + "/" + r.id));
-      pick(selected);
+      const changed = live.current !== snapshot;
+      replace({
+        ...live.current,
+        ...meta,
+        name: changed ? live.current.name : title,
+      });
+      reload((rows) => [meta, ...rows]);
+      mark(changed);
     });
   }
+  useEffect(() => {
+    if (!dirty || shared) return;
+    const before = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", before);
+    const timer =
+      !busy && !dragging && !error ? setTimeout(() => save(), 3000) : null;
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", before);
+    };
+  }, [dirty, plan, busy, dragging, error, shared]);
   function publish() {
     if (
-      !plan.published &&
-      !confirm(
-        "Publish this saved version, including the school floor plan and dimensions, to anyone on the internet? Only publish with school approval.",
-      )
+      !plan.id ||
+      dirty ||
+      (!plan.published &&
+        !confirm(
+          "Publish this version, including the school floor plan and dimensions, for everyone to view? Confirm school approval first.",
+        ))
     )
       return;
-    run(async () => {
-      const result = await request(base + "/" + plan.id, {
+    run("Updating", async () => {
+      const { published } = await request(base + "/" + plan.id, {
         published: !plan.published,
       });
-      set({ ...plan, ...result });
+      replace({ ...live.current, published });
+      reload((rows) =>
+        rows.map((r) => (r.id === plan.id ? { ...r, published } : r)),
+      );
     });
   }
   return {
+    plan,
+    list,
     grid,
     setGrid,
     walls,
     setWalls,
-    move(i, point, data, free) {
-      const o = plan.objects[i];
-      if (o) update(i, placement(o, point, data, { grid, walls }, free));
-    },
-    plan,
-    list,
-    error,
-    dirty,
     selected,
     pick,
     busy,
-    change,
-    update,
+    dirty,
+    error,
     open,
     save,
     publish,
-  };
-}
-export function Versions({ state }) {
-  const { plan, list, error, dirty, busy, change, open, save, publish } = state;
-  const disabled = busy || !plan.name.trim();
-  return (
-    <>
-      <div className="versionBar">
-        <label>
-          Version
-          <select
-            disabled={busy}
-            value={plan.id || ""}
-            onChange={(e) => open(e.target.value)}
-          >
-            <option value="">New design</option>
-            {list.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} · v{d.version}
-                {d.published ? " · Public" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Design name
-          <input
-            value={plan.name}
-            maxLength={100}
-            placeholder="Design name"
-            onChange={(e) => change({ name: e.target.value })}
-          />
-        </label>
-        <button disabled={disabled} onClick={() => save(false)}>
-          {plan.id ? "Save version" : "Save design"}
-        </button>
-        {plan.id && (
-          <>
-            <button disabled={disabled} onClick={() => save(true)}>
-              Save as new file
-            </button>
-            <button disabled={busy || dirty} onClick={publish}>
-              {plan.published ? "Unpublish" : "Publish version"}
-            </button>
-          </>
-        )}
-        <a href="/designs" target="_blank" rel="noreferrer">
-          Public gallery ↗
-        </a>
-      </div>
-      {dirty && (
-        <small>Unsaved changes · Saving creates a private version.</small>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
-}
-export function Arrange({ state, data, active }) {
-  const {
-    plan: { objects, colors },
-    change,
-    selected,
-    pick,
     update,
-  } = state;
-  const [kind, choose] = useState("bench"),
-    [edge, wall] = useState("");
-  const room = data.rooms.find((r) => r[0] === active) || data.rooms[0];
-  const walls = data.segments.filter(
-    (s) => s.room === room[0] && s.type === "wall",
-  );
-  const key = walls.some((w) => w.key === edge) ? edge : room[0];
-  const o = objects[selected];
-  function add() {
-    const [x, z] = room[2];
-    let item = { kind, x, z, angle: 0, color: catalog[kind][3] };
-    if (kind === "wall") {
-      const s =
-        walls.find((w) => w.key === key && w.l >= 5) ||
-        walls.find((w) => w.l >= 5);
-      if (!s) return;
-      const midpoint = {
-        x: s.x + (s.u * s.l) / 2 - s.v * 0.5,
-        z: s.z + (s.v * s.l) / 2 + s.u * 0.5,
-      };
-      Object.assign(
-        item,
-        placement(
-          item,
-          midpoint,
-          { ...data, segments: [s] },
-          { grid: state.grid, walls: true },
-        ),
-      );
-    } else Object.assign(item, placement(item, item, data, state));
-    change({ objects: [...objects, item] });
-    pick(objects.length);
-  }
-  return (
-    <div className="arrange">
-      <div>
-        <h3>Room {room[0]} finishes</h3>
-        <label>
-          Wall
-          <select value={key} onChange={(e) => wall(e.target.value)}>
-            <option value={room[0]}>All walls</option>
-            {walls.map((s, i) => (
-              <option value={s.key} key={s.key}>
-                Wall {i + 1} · {s.l.toFixed(1)} ft
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Paint
-          <input
-            type="color"
-            value={colors[key] || colors[room[0]] || "#f9f6e8"}
-            onChange={(e) => {
-              const next = { ...colors };
-              if (key === room[0]) for (const w of walls) delete next[w.key];
-              change({ colors: { ...next, [key]: e.target.value } });
-            }}
-          />
-        </label>
-      </div>
-      <div>
-        <h3>Furniture</h3>
-        <label>
-          Item
-          <select value={kind} onChange={(e) => choose(e.target.value)}>
-            {Object.entries(catalog).map(([id, [name]]) => (
-              <option value={id} key={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button disabled={objects.length >= 300} onClick={add}>
-          Add to room {room[0]}
-        </button>
-        {kind === "wall" && (
-          <small>
-            Uses the selected wall or the first segment at least 5 ft long.
-          </small>
-        )}
-      </div>
-      <div>
-        <h3>Placement</h3>
-        <label>
-          Selection
-          <select value={selected} onChange={(e) => pick(+e.target.value)}>
-            <option value={-1}>Select an item</option>
-            {objects.map((it, i) => (
-              <option key={i} value={i}>
-                {i + 1}. {catalog[it.kind][0]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {o && (
-          <>
-            <div className="coords">
-              {["x", "z", "angle"].map((k) => (
-                <label key={k}>
-                  {k === "angle" ? "Angle °" : k === "x" ? "X (ft)" : "Y (ft)"}
-                  <input
-                    type="number"
-                    step={k === "angle" ? 15 : state.grid || 0.01}
-                    value={+o[k].toFixed(2)}
-                    onChange={(e) =>
-                      update(selected, {
-                        [k]: Math.max(
-                          k === "angle" ? -360 : 0,
-                          Math.min(
-                            k === "angle"
-                              ? 360
-                              : k === "x"
-                                ? data.width
-                                : data.depth,
-                            +e.target.value,
-                          ),
-                        ),
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-            <label>
-              Finish
-              <input
-                type="color"
-                value={o.color}
-                onChange={(e) => update(selected, { color: e.target.value })}
-              />
-            </label>
-            <div className="row">
-              <button
-                onClick={() =>
-                  update(selected, { angle: (o.angle + 90) % 360 })
-                }
-              >
-                Rotate
-              </button>
-              <button
-                onClick={() => {
-                  change({ objects: objects.filter((_, i) => i !== selected) });
-                  pick(-1);
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+    change: commit,
+    travel,
+    canUndo: !!history.current.past.length,
+    canRedo: !!history.current.future.length,
+    startDrag() {
+      history.current.group = null;
+      drag(true);
+    },
+    endDrag,
+    move(i, point, data, free) {
+      const o = live.current.objects[i];
+      if (o)
+        update(i, placement(o, point, data, { grid, walls }, free), "drag" + i);
+    },
+  };
 }
 export function Symbols({ state, data, readOnly }) {
   const drag = useRef();
@@ -346,6 +236,7 @@ export function Symbols({ state, data, readOnly }) {
             e.currentTarget.ownerSVGElement.getScreenCTM().inverse(),
           );
           state.pick(i);
+          state.startDrag();
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = {
             i,
@@ -354,7 +245,10 @@ export function Symbols({ state, data, readOnly }) {
             pointer: e.pointerId,
           };
         }}
-        onLostPointerCapture={() => (drag.current = null)}
+        onLostPointerCapture={() => {
+          drag.current = null;
+          state.endDrag();
+        }}
         onPointerMove={(e) => {
           if (
             readOnly ||

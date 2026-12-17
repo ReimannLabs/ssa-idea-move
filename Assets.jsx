@@ -1,0 +1,205 @@
+import React, { useState, useEffect, useRef } from "react";
+import { catalog, parts } from "./furniture.js";
+import { Fa } from "./Icons.jsx";
+const notes = {
+  bench: "A wide work surface with a lower shelf for tools and materials.",
+  cube: "Four divided workstations sharing one ceiling power connection.",
+  wall: "A fixed display that attaches to a solid wall segment.",
+  rolling: "A display on casters for presentations across work zones.",
+  desk: "A compact work surface for one student.",
+  seat: "A straight-backed chair for desks and group tables.",
+  meeting: "A shared table for planning and small-group work.",
+  shelf: "Open shelving for project bins, books and supplies.",
+  board: "A two-sided writing surface on a mobile frame.",
+  printer: "A desktop printer and its supporting work surface.",
+  sofa: "Soft seating for reading, meetings and independent work.",
+};
+const names = {
+  cube: "Cubicle block",
+  printer: "3D printer",
+  seat: "Chair",
+  shelf: "Shelving",
+  board: "Whiteboard",
+  meeting: "Team table",
+  sofa: "Sofa",
+};
+export function assetName(k) {
+  return names[k] || catalog[k][0];
+}
+const boxes = Object.fromEntries(
+  Object.entries(catalog).map(([kind, row]) => [
+    kind,
+    parts({ kind, color: row[3] }),
+  ]),
+);
+export function size(k) {
+  const [, w, d] = catalog[k];
+  const max = Math.max(...boxes[k].map((p) => p.y + p.h));
+  return [w, d, +max.toFixed(2)].join(" × ") + " ft";
+}
+// A tiny orthographic projection shares the planner's actual meshes and
+// dimensions. No extra WebGL context is needed for each library tile.
+function projection(kind, angle) {
+  const sin = Math.sin(angle),
+    cos = Math.cos(angle);
+  const project = (x, y, z) => [
+    cos * x - sin * z,
+    0.46 * (sin * x + cos * z) - 0.89 * y,
+  ];
+  const faces = [];
+  for (const { x, y, z, a, b, h, c } of boxes[kind]) {
+    const dx = a / 2,
+      dz = b / 2;
+    const X = sin > 0 ? dx : -dx,
+      Z = cos > 0 ? dz : -dz;
+    const point = ([u, v, w]) => project(x + u, y + v, z + w);
+    const depth = sin * x + cos * z + 0.52 * (y + h / 2);
+    const face = (shade, ...points) =>
+      faces.push({ depth, c, shade, p: points.map(point) });
+    face(0, [-dx, h, -dz], [dx, h, -dz], [dx, h, dz], [-dx, h, dz]);
+    face(0.28, [X, 0, -dz], [X, 0, dz], [X, h, dz], [X, h, -dz]);
+    face(0.12, [-dx, 0, Z], [dx, 0, Z], [dx, h, Z], [-dx, h, Z]);
+  }
+  const [_, w, d] = catalog[kind];
+  const height = Math.max(...boxes[kind].map((p) => p.y + p.h));
+  const r = Math.max(
+    Math.hypot(w, d) * 0.58,
+    (height * 0.89 + Math.hypot(w, d) * 0.46) * 0.7,
+  );
+  return {
+    faces: faces.sort((a, b) => a.depth - b.depth),
+    r,
+    cy: -height * 0.445,
+  };
+}
+export const AssetIcon = React.memo(function AssetIcon({ kind, spin = false }) {
+  const [angle, set] = useState(0.61);
+  useEffect(() => {
+    if (!spin) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame,
+      previous = 0;
+    const start = performance.now();
+    const tick = (time) => {
+      if (!reduced.matches && time - previous > 32) {
+        set(0.61 + (time - start) / 1650);
+        previous = time;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    if (!reduced.matches) frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [spin]);
+  const { faces, r, cy } = projection(kind, angle);
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={[-r, cy - r * 0.76, r * 2, r * 1.52].join(" ")}
+      className="assetIcon"
+    >
+      {faces.map(({ p, c, shade }, i) => (
+        <polygon
+          key={i}
+          points={p.join(" ")}
+          fill={c}
+          style={{
+            filter: shade ? "brightness(" + (1 - shade) + ")" : undefined,
+          }}
+          stroke="#14332e"
+          strokeOpacity=".16"
+          strokeWidth={r * 0.006}
+        />
+      ))}
+    </svg>
+  );
+});
+export function Assets({ add, disabled }) {
+  const [tip, display] = useState(null),
+    [query, search] = useState("");
+  const timer = useRef(),
+    warm = useRef(false);
+  function leave() {
+    clearTimeout(timer.current);
+    display(null);
+  }
+  function enter(e, kind) {
+    leave();
+    const rect = e.currentTarget.getBoundingClientRect();
+    function reveal() {
+      warm.current = true;
+      display({
+        kind,
+        left: Math.min(innerWidth - 266, rect.right + 12),
+        top: Math.max(8, Math.min(innerHeight - 300, rect.top - 34)),
+      });
+    }
+    if (warm.current) reveal();
+    else timer.current = setTimeout(reveal, 2000);
+  }
+  useEffect(() => {
+    window.addEventListener("resize", leave);
+    return () => {
+      clearTimeout(timer.current);
+      window.removeEventListener("resize", leave);
+    };
+  }, []);
+  const keys = Object.keys(catalog).filter((k) =>
+    (catalog[k][0] + " " + assetName(k))
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="assetSearch">
+        <Fa name="magnifying-glass" />
+        <input
+          type="search"
+          placeholder="Search assets"
+          aria-label="Search assets"
+          value={query}
+          onChange={(e) => {
+            leave();
+            search(e.target.value);
+          }}
+        />
+      </div>
+      <div className="assetTiles" onScroll={leave}>
+        {keys.map((k) => (
+          <button
+            key={k}
+            disabled={disabled}
+            aria-label={"Add " + catalog[k][0]}
+            onPointerEnter={(e) => {
+              if (e.pointerType !== "touch") enter(e, k);
+            }}
+            onPointerLeave={leave}
+            onFocus={(e) => {
+              if (e.currentTarget.matches(":focus-visible")) enter(e, k);
+            }}
+            onBlur={leave}
+            onClick={() => {
+              leave();
+              add(k);
+            }}
+          >
+            <AssetIcon kind={k} />
+            <span>{assetName(k)}</span>
+          </button>
+        ))}
+        {!keys.length && <p>No matches</p>}
+      </div>
+      {tip && (
+        <div
+          className="assetTip"
+          role="tooltip"
+          style={{ left: tip.left, top: tip.top }}
+        >
+          <AssetIcon key={tip.kind} kind={tip.kind} spin />
+          <strong>{catalog[tip.kind][0]}</strong>
+          <p>{notes[tip.kind]}</p>
+          <small>W × D × H · {size(tip.kind)}</small>
+        </div>
+      )}
+    </>
+  );
+}

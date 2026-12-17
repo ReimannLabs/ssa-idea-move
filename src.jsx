@@ -22,6 +22,7 @@ import "@fontsource-variable/roboto-slab";
 import "./style.css";
 import "./studio.css";
 import "./layout.css";
+import "./editor.css";
 import {
   Pause,
   Play,
@@ -1049,7 +1050,12 @@ function Admin() {
                   <Usage items={items} />
                 </>
               ) : kind === "space" ? (
-                <Space />
+                <Space
+                  onClose={() => {
+                    history.replaceState(null, "", location.pathname);
+                    select("project");
+                  }}
+                />
               ) : review ? (
                 <Review
                   items={items}
