@@ -57,6 +57,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await home.getByLabel("Play slideshow").click();
   await home.clock.fastForward(6100);
   assert.equal(await current(), "/hero/3.jpg");
+  await home.clock.fastForward(6100);
+  assert.equal(await current(), "/hero/1.jpg");
+  assert.equal(
+    await home.locator(".slide.previous").getAttribute("src"),
+    "/hero/3.jpg",
+  );
+  await home.emulateMedia({ reducedMotion: "reduce" });
+  await home.getByLabel("Play slideshow").waitFor();
+  await home.clock.fastForward(6100);
+  assert.equal(await current(), "/hero/1.jpg");
   await home.close();
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);

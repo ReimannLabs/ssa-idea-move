@@ -180,15 +180,39 @@ function Slideshow() {
   );
   const [index, show] = useState(0);
   useEffect(() => {
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const stopMotion = () => {
+      if (preference.matches) pause(true);
+    };
+    preference.addEventListener("change", stopMotion);
+    return () => preference.removeEventListener("change", stopMotion);
+  }, []);
+  useEffect(() => {
     if (paused) return;
-    const timer = setInterval(() => show((i) => (i + 1) % photos.length), 6000);
-    return () => clearInterval(timer);
+    let timer;
+    function schedule() {
+      clearInterval(timer);
+      if (!document.hidden)
+        timer = setInterval(() => show((i) => (i + 1) % photos.length), 6000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
   }, [paused]);
   return (
     <>
       {photos.map((url, i) => (
         <img
-          className={index === i ? "slide current" : "slide"}
+          className={
+            index === i
+              ? "slide current"
+              : (i + 1) % photos.length === index
+                ? "slide previous"
+                : "slide"
+          }
           key={url}
           src={url}
           alt=""

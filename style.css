@@ -42,7 +42,11 @@ button {
   font-weight: 550;
   color: var(--green);
   cursor: pointer;
-  transition: 0.18s;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    transform 0.14s ease-out;
 }
 a:hover {
   color: #00945c;
@@ -135,9 +139,14 @@ button svg,
   object-fit: cover;
   z-index: -2;
   opacity: 0;
-  transition: opacity 1.3s ease;
+}
+/* Keep an opaque photo below the incoming one, including on wraparound. */
+.slide.previous {
+  opacity: 1;
+  z-index: -3;
 }
 .slide.current {
+  transition: opacity 1.1s ease-in-out;
   opacity: 1;
 }
 .hero:after {
@@ -154,7 +163,7 @@ button svg,
 }
 .intro {
   text-align: center;
-  animation: rise 0.55s ease-out;
+  animation: rise 0.38s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 .intro h1,
 .intro p {
@@ -237,7 +246,6 @@ article {
 .card {
   display: flex;
   gap: 20px;
-  animation: rise 0.45s ease-out;
 }
 .card > svg {
   flex: none;
@@ -306,7 +314,7 @@ footer svg {
   margin: 52px auto;
   padding: 0 5%;
   box-sizing: content-box;
-  animation: rise 0.35s ease-out;
+  animation: rise 0.26s ease-out;
   overflow-wrap: anywhere;
 }
 .page p,
@@ -356,7 +364,7 @@ button:disabled {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(7px);
   }
 }
 @media (max-width: 980px) {
@@ -513,15 +521,29 @@ select {
   background: #e4ebe7;
   border-radius: 4px;
 }
-.progress .filled {
+.progress span:before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: var(--green);
+  transform-origin: left;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 0.24s ease-out,
+    opacity 0.12s;
+}
+.progress .filled:before {
+  opacity: 1;
+  transform: scaleX(1);
 }
 .prompt {
   border: 0;
   padding: 0;
 }
 .prompt.reverse {
-  --offset: -30px;
+  --offset: -18px;
 }
 .prompt legend {
   font: 600 23px "Roboto Slab Variable";
@@ -547,7 +569,7 @@ select {
 @keyframes step {
   from {
     opacity: 0;
-    transform: translateX(var(--offset, 30px));
+    transform: translateX(var(--offset, 18px));
   }
   to {
     opacity: 1;
@@ -738,14 +760,44 @@ header {
 .prompt {
   animation: step 0.28s cubic-bezier(0.2, 0.65, 0.3, 1);
 }
-.progress span {
-  transition: background-color 0.24s;
+.prompt.reverse {
+  animation-duration: 0.22s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  header .btn:active,
+  main:not(.admin) :is(.btn, button):active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: 0.09s;
+  }
+  .option:active {
+    transform: scale(0.992);
+  }
+  .receipt {
+    animation: rise 0.24s ease-out;
+  }
+  .receipt svg {
+    animation: confirm 0.32s ease-out both;
+  }
+  @keyframes confirm {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    70% {
+      transform: scale(1.04);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }
 .option {
   font-weight: 500;
   transition:
     background-color 0.18s,
-    border-color 0.18s;
+    border-color 0.18s,
+    transform 0.12s ease-out;
   margin: 10px 0;
   padding: 13px;
 }
