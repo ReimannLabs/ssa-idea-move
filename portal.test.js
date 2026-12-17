@@ -91,6 +91,17 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await student.goto(base + url);
   await student.fill("textarea", "Quiet room");
   await student.getByText("Next", { exact: true }).click();
+  assert.equal(
+    await student.evaluate(() => document.activeElement.tagName),
+    "LEGEND",
+  );
+  const motion = () =>
+    student
+      .locator(".prompt")
+      .evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(await motion(), "step");
+  await student.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await motion(), "none");
   await student.getByLabel("Studio").check();
   await student.getByText("Back", { exact: true }).click();
   assert.equal(await student.inputValue("textarea"), "Quiet room");

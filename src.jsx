@@ -8,6 +8,8 @@ import {
   Play,
   ArrowUp,
   ArrowDown,
+  CheckCircle2,
+  Search,
   MountainSnow,
   ArrowRight,
   ArrowLeft,
@@ -49,20 +51,20 @@ const background = [
   {
     id: "space",
     tag: "The move",
-    title: "A new home for DCE Idea School",
-    text: "Our school is moving into five classrooms at an existing district high school next school year.\n\nThe district is closing our current building to reduce expenses. The new space is smaller and will accommodate our three current advisors. We’re exploring how to make it work for roughly 56 students learning through projects.",
+    title: "Where DCE Idea School is moving",
+    text: "Next school year, our school will share a building with a district high school. We'll have five classrooms of our own.\n\nThe district is closing our current building to cut costs. The new space is smaller, with room for three advisors. We're planning how about 56 students can work on projects there.",
   },
   {
     id: "planning",
     tag: "Student input",
-    title: "Help us plan the new space",
-    text: "We’ll start with empty classrooms. Tell us what you need for projects, quiet work and collaboration.\n\nThink about where you store materials, how you meet with your advisor and what you use most in our current building. Your ideas will help guide conversations with advisors and district leaders.",
+    title: "What should we bring with us?",
+    text: "The five classrooms will be empty when we move in. Think about the last project you worked on. What did you use every day? Where did you leave your work overnight?\n\nTell us what you need. We'll bring your ideas to our meetings with advisors and district leaders.",
   },
 ];
 const feedback = {
   id: "feedback",
-  title: "Share your ideas",
-  text: "What should we keep, change or add in our new space?",
+  title: "Feedback on the move",
+  text: "What would help you work on projects in the new classrooms?",
   questions: ["Your feedback"],
 };
 const date = (t) =>
@@ -72,6 +74,11 @@ const date = (t) =>
     year: "numeric",
   });
 function Header({ path }) {
+  const active = path.startsWith("/updates/")
+    ? "/updates"
+    : path.startsWith("/survey/")
+      ? "/surveys"
+      : path;
   return (
     <header>
       <div className="wrap bar">
@@ -87,7 +94,12 @@ function Header({ path }) {
             ["/updates", "Updates"],
             ["/surveys", "Surveys"],
           ].map(([link, label]) => (
-            <a key={link} className={path === link ? "active" : ""} href={link}>
+            <a
+              key={link}
+              aria-current={active === link ? "page" : undefined}
+              className={active === link ? "active" : ""}
+              href={link}
+            >
               {label}
             </a>
           ))}
@@ -101,7 +113,7 @@ function Header({ path }) {
   );
 }
 function Cards({ items, form = false }) {
-  return items.map((i, j) => {
+  return items.map((i) => {
     const Icon = form
       ? ClipboardList
       : i.id === "space"
@@ -119,11 +131,20 @@ function Cards({ items, form = false }) {
             : (form ? "/survey/" : "/updates/") + i.id
         }
       >
-        <span className={"tile t" + (j % 3)}>
-          <Icon size={31} />
+        <span className="tile">
+          <Icon size={25} />
         </span>
         <div>
-          <small>{i.tag || (form ? "Survey" : "Update")}</small>
+          <small>
+            {i.tag ||
+              (i.id === "feedback"
+                ? "Always open"
+                : form
+                  ? i.questions.length +
+                    " question" +
+                    (i.questions.length === 1 ? "" : "s")
+                  : "Update")}
+          </small>
           {i.created && <time>{date(i.created)}</time>}
           <h3>{i.title}</h3>
           <p>{i.text.split("\n")[0]}</p>
@@ -250,7 +271,7 @@ function Builder({ initial }) {
           </label>
           {q.type === "choice" && (
             <label>
-              Choices (one per line)
+              Choices (at least two, one per line)
               <textarea
                 required
                 maxLength={2000}
@@ -348,14 +369,25 @@ function Survey({ item }) {
       warn("");
     },
   };
+  const prompt = React.useRef(null);
+  const visited = React.useRef(false);
+  useEffect(() => {
+    if (visited.current) prompt.current?.focus();
+    visited.current = true;
+  }, [step, done]);
   return done ? (
-    <>
-      <h1>Thank you!</h1>
-      <p>Your input has been sent to the move coordinator.</p>
-      <a href="/">Return home</a>
-    </>
+    <div className="receipt" role="status">
+      <CheckCircle2 size={42} />
+      <h1 ref={prompt} tabIndex={-1}>
+        Thank you!
+      </h1>
+      <p>The move coordinator received your response.</p>
+      <a className="btn" href="/">
+        Return home
+      </a>
+    </div>
   ) : (
-    <form onSubmit={submit}>
+    <form className="survey" onSubmit={submit}>
       <h1>{item.title}</h1>
       <p className="copy">{item.text}</p>
       {item.id !== "feedback" && (
@@ -374,7 +406,7 @@ function Survey({ item }) {
         </>
       )}
       <fieldset key={step} className={back ? "prompt reverse" : "prompt"}>
-        <legend>
+        <legend tabIndex={-1} ref={prompt}>
           {q.label}
           {!q.required ? " (optional)" : ""}
         </legend>
@@ -394,7 +426,12 @@ function Survey({ item }) {
         ) : q.type === "short" ? (
           <input {...field} aria-label={q.label} maxLength={300} />
         ) : (
-          <textarea {...field} aria-label={q.label} maxLength={3000} />
+          <textarea
+            placeholder="Write your answer here"
+            {...field}
+            aria-label={q.label}
+            maxLength={3000}
+          />
         )}
       </fieldset>
       <ErrorText error={error} />
@@ -411,7 +448,9 @@ function Survey({ item }) {
           </button>
         )}
         <button disabled={busy} type="submit">
-          {last ? (
+          {busy ? (
+            "Sending…"
+          ) : last ? (
             <>
               <Send />
               Submit response
@@ -425,8 +464,11 @@ function Survey({ item }) {
         </button>
       </div>
       <p className="privacy">
-        Responses are private to the move coordinator. Please leave out names,
-        contact details and sensitive information.
+        <LockKeyhole size={16} />{" "}
+        <span>
+          Only the move coordinator can read your answers. Leave out names,
+          contact details and other personal information.
+        </span>
       </p>
     </form>
   );
@@ -462,14 +504,15 @@ function Public() {
               <Slideshow />
               <div className="wrap">
                 <div className="intro">
-                  <h1>We’re moving!</h1>
+                  <h1>We're moving!</h1>
                   <p>
-                    DCE Idea School is moving to a new space next school year.
-                    Follow the move and help shape our next chapter.
+                    Next school year, DCE Idea School will move into five
+                    classrooms at a district high school. Help us plan how to
+                    use them.
                   </p>
                   <div className="row">
                     <a href="/surveys" className="btn">
-                      Share your input <ArrowRight />
+                      Student surveys <ArrowRight />
                     </a>
                     <a className="btn outline" href="/updates">
                       View updates
@@ -492,10 +535,22 @@ function Public() {
             </div>
           </>
         ) : (
-          <section className="page">
-            <a href="/">
+          <section className="page reading">
+            <a
+              href={
+                item && item.id !== "feedback"
+                  ? item.questions
+                    ? "/surveys"
+                    : "/updates"
+                  : "/"
+              }
+            >
               <ArrowLeft />
-              Home
+              {item && item.id !== "feedback"
+                ? item.questions
+                  ? "All surveys"
+                  : "All updates"
+                : "Home"}
             </a>
             {path === "/updates" ? (
               <>
@@ -512,8 +567,10 @@ function Public() {
             ) : item ? (
               <>
                 <h1>{item.title}</h1>
-                {item.created && date(item.created)}
-                <p className="copy">{item.text}</p>
+                {item.created && (
+                  <time className="byline">{date(item.created)}</time>
+                )}
+                <p className="copy story">{item.text}</p>
                 <a className="btn" href="/feedback">
                   Give feedback <ArrowRight />
                 </a>
@@ -637,11 +694,17 @@ function Admin() {
         )}
       </div>
       {!items ? (
-        <form className="page" onSubmit={submit}>
+        <form className="page login" onSubmit={submit}>
+          <LockKeyhole size={26} />
           <h2>Coordinator sign in</h2>
           <label>
             Password
-            <input name="password" type="password" required />
+            <input
+              autoComplete="current-password"
+              name="password"
+              type="password"
+              required
+            />
           </label>
           <ErrorText error={error} />
           <button disabled={busy}>Sign in</button>
@@ -652,6 +715,8 @@ function Admin() {
             <nav aria-label="Workspace">
               {Object.entries(sections).map(([key, [title, Icon]]) => (
                 <button
+                  title={title}
+                  aria-current={key === kind ? "page" : undefined}
                   aria-label={title}
                   disabled={busy}
                   className={key === kind ? "" : "outline"}
@@ -674,7 +739,14 @@ function Admin() {
               <p role="status">{notice}</p>
               {edit ? (
                 <form className="page" onSubmit={submit}>
-                  <h2>{sections[kind][0]}</h2>
+                  <h2>
+                    {upload
+                      ? kind === "file"
+                        ? "Upload file"
+                        : "Import responses"
+                      : (edit.id ? "Edit " : "New ") +
+                        (kind === "form" ? "survey" : kind)}
+                  </h2>
                   {upload ? (
                     <>
                       {kind === "file" ? (
@@ -689,8 +761,9 @@ function Admin() {
                         </label>
                       ) : (
                         <p>
-                          CSV with questions in the first row and one response
-                          per row. Remove identifying details before importing.
+                          Put the questions in the first row of your CSV file.
+                          Use one row per response. Remove names and other
+                          identifying details before you import.
                         </p>
                       )}
                       <label>
@@ -728,7 +801,7 @@ function Admin() {
                           }[kind]
                         }
                         <textarea
-                          rows={9}
+                          rows={kind === "form" ? 3 : 8}
                           name="text"
                           required
                           maxLength={30000}
@@ -743,7 +816,7 @@ function Admin() {
                             name="published"
                             defaultChecked={edit.published}
                           />{" "}
-                          Publish on the public site
+                          Publish on the public site when I save
                         </label>
                       )}
                     </>
@@ -769,7 +842,8 @@ function Admin() {
                 <>
                   <div className="row spread">
                     <h2>
-                      {sections[kind][0]} ({visible.length})
+                      {sections[kind][0]}{" "}
+                      <span className="count">{visible.length}</span>
                     </h2>
                     <button onClick={() => open({})}>
                       <Plus />
@@ -780,25 +854,36 @@ function Admin() {
                         : "New " + (kind === "form" ? "survey" : kind)}
                     </button>
                   </div>
-                  <input
-                    type="search"
-                    aria-label="Search"
-                    placeholder="Search this section"
-                    value={search}
-                    onChange={(e) => filter(e.target.value)}
-                  />
+                  <div className="search">
+                    <Search size={18} />
+                    <input
+                      type="search"
+                      aria-label="Search"
+                      placeholder={"Search " + sections[kind][0].toLowerCase()}
+                      value={search}
+                      onChange={(e) => filter(e.target.value)}
+                    />
+                  </div>
+                  {!visible.length && (
+                    <p className="empty">
+                      {search
+                        ? "No matches. Try a different search."
+                        : "No " + sections[kind][0].toLowerCase() + " yet."}
+                    </p>
+                  )}
                   {visible.map((i) => (
                     <article key={i.id}>
                       <div className="row spread">
                         <strong>{i.title}</strong>
-                        {date(i.created)}
+                        <time>{date(i.created)}</time>
                       </div>
                       {i.questions?.map((q, j) => (
                         <p key={j} className="copy">
-                          <b>{question(q).label}</b> {i.answers?.[j]}
+                          <b>{question(q).label}</b>{" "}
+                          {i.answers && (i.answers[j] || "Skipped")}
                         </p>
                       ))}
-                      <p className="copy">{i.text}</p>
+                      {i.text && <p className="copy">{i.text}</p>}
                       <div className="row">
                         {publish &&
                           (i.published ? (
@@ -811,7 +896,7 @@ function Admin() {
                               View published page
                             </a>
                           ) : (
-                            "Draft"
+                            <small>Draft</small>
                           ))}
                         {kind === "file" && (
                           <a href={"/api/admin/file/" + i.id}>Download</a>
@@ -824,7 +909,7 @@ function Admin() {
                         <button
                           className="outline"
                           onClick={() =>
-                            confirm("Permanently delete this item?") &&
+                            confirm("Permanently delete " + i.title + "?") &&
                             run(async () => {
                               await api("admin/" + i.id, null, "DELETE");
                             })
