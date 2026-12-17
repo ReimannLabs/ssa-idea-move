@@ -4,7 +4,7 @@
 
 These are full-page Chromium screenshots of the current build at 1366 px and 390 px wide. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
 
-For feedback, use the screen number and the change you picture. For example, “01 — reduce the hero height and put the latest update above the fold.”
+For feedback, use the screen number and the change you picture. For example, "01. Shorten the photo banner so I can see the first update without scrolling."
 
 ## Public pages
 
