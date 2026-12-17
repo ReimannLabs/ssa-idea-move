@@ -1,10 +1,30 @@
 # DCE Idea School · Move Hub design review
 
-[Public pages](#public-pages) · [Coordinator workspace](#coordinator-workspace) · [Phone layouts](#phone-layouts)
+[Motion previews](#motion-previews) · [Public pages](#public-pages) · [Coordinator workspace](#coordinator-workspace) · [Phone layouts](#phone-layouts)
 
 These are full-page Chromium screenshots of the current build at 1366 px and 390 px wide. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
 
 For feedback, use the screen number and the change you picture. For example, "01. Shorten the photo banner so I can see the first update without scrolling."
+
+## Motion previews
+
+Expand a preview to play the loop. The recordings use sample data. The app pauses the slideshow and skips transitions when you turn on reduced motion.
+
+<details>
+<summary>Survey navigation · Next, select an answer, then Back</summary>
+
+![A written answer stays in place when the student returns to the first question.](ui/survey-motion.gif)
+
+</details>
+
+<details>
+<summary>Homepage · Three-photo crossfade</summary>
+
+The preview shortens the time between fades. On the site, a new photo appears every six seconds.
+
+![The photos change behind the centered headline and buttons.](ui/hero-motion.gif)
+
+</details>
 
 ## Public pages
 
