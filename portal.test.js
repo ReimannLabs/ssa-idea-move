@@ -495,10 +495,21 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
+  // A large desk is within snapping range of every wall in the 10 ft fixture.
+  // Isolate keyboard rotation from automatic wall orientation.
+  await page.getByRole("checkbox", { name: "Snap to walls" }).uncheck();
   await click("Add Advisor U-shaped desk cubicle");
+  const angle = page.locator(".coords input").last();
+  await angle.waitFor();
   await page.keyboard.press("r");
+  await page.waitForFunction(
+    (el) => el.value === "90",
+    await angle.elementHandle(),
+  );
   await page.keyboard.press("Control+d");
+  await page.locator(".movable").nth(1).waitFor({ state: "attached" });
   await page.keyboard.press("Delete");
+  await page.locator(".movable").nth(1).waitFor({ state: "detached" });
   await page.keyboard.press("Control+z");
   await page.getByText(/v3 · Saved/).waitFor({ timeout: 8000 });
   const [latest] = await (
