@@ -22,7 +22,15 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - name: Run tests
+        shell: bash
+        run: |
+          if ! npm test 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -oE '[[:alnum:]_-]+[.]test[.]js:[0-9]+:[0-9]+' "$RUNNER_TEMP/tests.log" | sort -u | while IFS=: read -r file line col; do
+              echo "::error file=$file,line=$line,col=$col::Test failed at $file:$line"
+            done
+            exit 1
+          fi
       - run: sh deploy/test-update.sh
       - run: docker compose -f deploy/truenas.yaml config --quiet
       - run: docker build --build-arg REVISION=${{ github.sha }} -t ghcr.io/reimannlabs/ssa-idea-move:main -t ghcr.io/reimannlabs/ssa-idea-move:${{ github.sha }} .
