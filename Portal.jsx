@@ -27,6 +27,7 @@ export function recordVisit() {
   setInterval(() => report(), 30000);
 }
 export function Usage({ items }) {
+  const [metric, selectMetric] = useState(0);
   const [stats, set] = useState();
   useEffect(() => {
     fetch("/api/admin/usage")
@@ -35,7 +36,12 @@ export function Usage({ items }) {
       .catch(() => set({}));
   }, []);
   if (!stats?.days)
-    return <p>{stats ? "Usage unavailable" : "Loading usage…"}</p>;
+    return (
+      <div id="usage" tabIndex={-1}>
+        <p>{stats ? "Usage unavailable" : "Loading usage…"}</p>
+        <div id="versionHistory" tabIndex={-1} />
+      </div>
+    );
   const { days, pages } = stats;
   const sum = (a, k) => a.reduce((s, i) => s + i[k], 0);
   const bytes = (v) => (v / 1048576).toFixed(2) + " MB";
@@ -46,69 +52,164 @@ export function Usage({ items }) {
     ["Storage now", bytes(days.at(-1).storage)],
     ["Response data", bytes(sum(days, "bytes"))],
   ];
+  const key = ["views", "requests", "errors", "storage", "bytes"][metric];
+  const format = (v) => (metric >= 3 ? bytes(v) : v.toLocaleString());
+  const peak = Math.max(...days.map((d) => d[key]));
+  const last = Date.parse(days.at(-1).day);
+  const dates = Array.from({ length: 30 }, (_, i) =>
+    new Date(last - (29 - i) * 86400000).toISOString().slice(0, 10),
+  );
+  const label = (day) =>
+    new Date(day).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
   return (
-    <div className="prefPanel metrics">
-      <h2>Usage · Last 30 days</h2>
-      <div className="meters">
-        {values.map(([title, v]) => (
-          <div key={title}>
-            {title}
-            <strong>{v}</strong>
-          </div>
-        ))}
-      </div>
-      <p>
-        Views count page loads. Time counts visible tabs. Response sizes exclude
-        replies without a content length.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Page</th>
-            <th>Views</th>
-            <th>Average time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pages.map((p) => (
-            <tr key={p.page}>
-              <td>
-                {items.find((i) => i.id === p.page.split("/").pop())?.title ||
-                  p.page}
-              </td>
-              <td>{p.views}</td>
-              <td>{p.views ? Math.round(p.seconds / p.views) + " s" : "—"}</td>
-            </tr>
+    <>
+      <div className="prefPanel metrics" id="usage" tabIndex={-1}>
+        <h2>Usage · Last 30 days</h2>
+        <div className="meters">
+          {values.map(([title, v], i) => (
+            <button
+              key={title}
+              type="button"
+              aria-pressed={i === metric}
+              onClick={() => selectMetric(i)}
+            >
+              {title}
+              <strong>{v.toLocaleString()}</strong>
+            </button>
           ))}
-        </tbody>
-      </table>
-      <details>
-        <summary>Daily totals (UTC)</summary>
+        </div>
+        <figure className="trend" key={key}>
+          <figcaption>
+            {values[metric][0]} by day (UTC)<span>Peak {format(peak)}</span>
+          </figcaption>
+          <div className="plot" aria-hidden="true">
+            {dates.map((date, i) => {
+              const d = days.find((row) => row.day === date);
+              const value = d?.[key];
+              return (
+                <div
+                  key={date}
+                  data-tip={
+                    label(date) + " · " + (d ? format(value) : "No data")
+                  }
+                >
+                  <i
+                    style={{
+                      height: value
+                        ? Math.max(1, (100 * value) / peak) + "%"
+                        : "0%",
+                      animationDelay: i * 10 + "ms",
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="axis">
+            {[0, 9, 19, 29].map((i) => (
+              <span key={i}>{label(dates[i])}</span>
+            ))}
+          </div>
+        </figure>
+        <p>
+          Views count page loads. Time counts visible tabs. Response sizes
+          exclude replies without a content length.
+        </p>
         <table>
           <thead>
             <tr>
-              <th>Day</th>
-              <th>Requests</th>
-              <th>Errors</th>
-              <th>Storage</th>
+              <th>Page</th>
+              <th>Views</th>
+              <th>Average time</th>
             </tr>
           </thead>
           <tbody>
-            {days
-              .slice()
-              .reverse()
-              .map((d) => (
-                <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td>{d.requests}</td>
-                  <td>{d.errors}</td>
-                  <td>{bytes(d.storage)}</td>
-                </tr>
-              ))}
+            {pages.map((p) => (
+              <tr key={p.page}>
+                <td>
+                  {items.find((i) => i.id === p.page.split("/").pop())?.title ||
+                    p.page}
+                </td>
+                <td className="rankBar">
+                  <i
+                    aria-hidden="true"
+                    style={{
+                      width:
+                        (100 * p.views) / Math.max(1, pages[0].views) + "%",
+                    }}
+                  />
+                  <span>{p.views}</span>
+                </td>
+                <td>
+                  {p.views ? Math.round(p.seconds / p.views) + " s" : "—"}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
-      </details>
-    </div>
+        <details>
+          <summary>Daily totals (UTC)</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Views</th>
+                <th>Requests</th>
+                <th>Errors</th>
+                <th>Storage</th>
+                <th>Response data</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days
+                .slice()
+                .reverse()
+                .map((d) => (
+                  <tr key={d.day}>
+                    <td>{d.day}</td>
+                    <td>{d.views}</td>
+                    <td>{d.requests}</td>
+                    <td>{d.errors}</td>
+                    <td>{bytes(d.storage)}</td>
+                    <td>{bytes(d.bytes)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </details>
+      </div>
+      <div className="prefPanel releases" id="versionHistory" tabIndex={-1}>
+        <h2>Version history</h2>
+        {!stats.deployments.length && <p>No deployments recorded yet.</p>}
+        {stats.deployments.map(({ revision, started, note }, i) => (
+          <div key={started}>
+            <a
+              href={
+                "https://github.com/ReimannLabs/ssa-idea-move/commit/" +
+                revision
+              }
+            >
+              <code>{revision.slice(0, 7)}</code>
+            </a>
+            <div>
+              <strong>{note || "Portal update"}</strong>
+              <time dateTime={new Date(started).toISOString()}>
+                Started{" "}
+                {new Date(started).toLocaleString("en-US", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+            </div>
+            {i === 0 && <b>Current</b>}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 export function Gallery() {

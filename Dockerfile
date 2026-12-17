@@ -6,6 +6,8 @@ COPY . .
 RUN npm run build && chmod -R a+rX dist && npm prune --omit=dev --offline
 FROM node:24-bookworm-slim
 ARG REVISION=local
+ARG RELEASE_NOTE
+ENV APP_REVISION=$REVISION RELEASE_NOTE=$RELEASE_NOTE
 LABEL org.opencontainers.image.source="https://github.com/ReimannLabs/ssa-idea-move" org.opencontainers.image.revision=$REVISION
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules

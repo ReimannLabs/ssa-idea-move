@@ -78,6 +78,7 @@ const feedback = {
 };
 const date = (t) =>
   new Date(t).toLocaleDateString("en-US", {
+    timeZone: "America/Chicago",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -124,9 +125,11 @@ function Header({ path, projects, pages, docs }) {
     </header>
   );
 }
-function Cards({ items, form = false, site }) {
+function Cards({ items, form = false }) {
   return items.map((i) => {
-    const Icon = form ? ClipboardList : Newspaper;
+    const published = i.publishedAt || i.created;
+    const stamp = published && new Date(published);
+    const options = { timeZone: "America/Chicago" };
     return (
       <a
         className="card"
@@ -137,21 +140,37 @@ function Cards({ items, form = false, site }) {
             : (form ? "/survey/" : "/updates/") + i.id
         }
       >
-        <span className="tile">
-          <Icon size={25} />
-        </span>
+        {stamp ? (
+          <time
+            className="publication"
+            dateTime={stamp.toISOString()}
+            title={stamp.toLocaleDateString("en-US", {
+              ...options,
+              dateStyle: "long",
+            })}
+          >
+            <span className="tile">
+              <span>
+                {stamp.toLocaleDateString("en-US", {
+                  ...options,
+                  month: "short",
+                })}
+              </span>
+              <b>
+                {stamp.toLocaleDateString("en-US", {
+                  ...options,
+                  day: "numeric",
+                })}
+              </b>
+            </span>
+            Published on
+          </time>
+        ) : (
+          <span className="tile">
+            <ClipboardList size={25} />
+          </span>
+        )}
         <div>
-          {form && (
-            <small>
-              {i.id === "feedback"
-                ? "Always open"
-                : i.questions.length +
-                  " question" +
-                  (i.questions.length === 1 ? "" : "s")}
-            </small>
-          )}
-          {!form && <Author site={site} />}
-          {i.created && <time>{date(i.created)}</time>}
           <h3>{i.title}</h3>
           <p>{i.text.split("\n")[0]}</p>
         </div>
@@ -664,7 +683,7 @@ function Public() {
                   )}
                 </div>
                 {emptyUpdates}
-                <Cards site={site} items={updates.slice(0, 3)} />
+                <Cards items={updates.slice(0, 3)} />
               </section>
               <Facts facts={site?.facts} />
             </div>
@@ -693,7 +712,7 @@ function Public() {
               <>
                 <h1>Move updates</h1>
                 {emptyUpdates}
-                <Cards site={site} items={updates} />
+                <Cards items={updates} />
               </>
             ) : path === "/surveys" ? (
               <>
@@ -708,7 +727,9 @@ function Public() {
                 {item.created && (
                   <div className="row">
                     <Author site={site} />
-                    <time className="byline">{date(item.created)}</time>
+                    <time className="byline">
+                      {date(item.publishedAt || item.created)}
+                    </time>
                   </div>
                 )}
                 <p className="copy story">{item.text}</p>
@@ -723,19 +744,17 @@ function Public() {
         )}
       </main>
       <footer>
-        <div className="wrap row spread">
-          <div className="credits">
-            <strong>DCE Idea School</strong>
-            <br />A Project by Ethan Reimann, Powered by{" "}
-            <a href="https://reimannlabs.com">Reimann Labs</a>
+        <div className="wrap footerGrid">
+          <div>
+            <img src="/idea.webp" alt="" />
+            <strong>DCE Idea School</strong>SSA Project by Ethan Reimann
           </div>
-          <a href="/admin">
-            <LockKeyhole />
-            Sign in
-          </a>
-        </div>
-        <div className="wrap legal">
-          <div className="row">
+          <div>
+            <strong>Public Pages</strong>
+            <a href="/">Home</a>
+            <a href="/updates">Updates</a>
+            <a href="/surveys">Surveys</a>
+            <a href="/designs">Space Proposals</a>
             {pages
               .filter((p) => p.footer)
               .map((p) => (
@@ -744,10 +763,18 @@ function Public() {
                 </a>
               ))}
           </div>
-          <div className="row">
-            <a href="/terms">Terms of use</a>
-            <a href="/privacy">Privacy policy</a>
+          <div>
+            <strong>Policies</strong>
+            <a href="/terms">Terms of Service</a>
+            <a href="/privacy">Privacy Policy</a>
           </div>
+          <div>
+            <strong>Logins</strong>
+            <a href="/admin">Admin login</a>
+            <a href="/admin#user">User login</a>
+          </div>
+        </div>
+        <div className="wrap legal">
           This independent website is created and managed by a current D.C.
           Everest Idea School student. It is unaffiliated with D.C. Everest, and
           its content does not represent the district or Idea School. The
@@ -757,6 +784,9 @@ function Public() {
             Superintendent Student Advisory Program
           </a>
           .
+          <div className="powered">
+            Powered by <a href="https://reimannlabs.com">Reimann Labs</a>
+          </div>
         </div>
       </footer>
     </>
@@ -965,7 +995,8 @@ function Admin() {
               <input
                 name="username"
                 autoComplete="username"
-                placeholder="admin"
+                required={location.hash === "#user"}
+                placeholder={location.hash === "#user" ? "Username" : "admin"}
                 defaultValue={invite?.[1] || ""}
                 readOnly={!!invite}
               />
@@ -997,8 +1028,10 @@ function Admin() {
               </>
             ) : (
               <p>
-                Members use their username. Coordinators can leave it blank. For
-                first sign-in, use your setup link.
+                {location.hash === "#user"
+                  ? "Enter your planner username."
+                  : "Coordinators can leave the username blank."}{" "}
+                For first sign-in, use your setup link.
               </p>
             )}
             <button disabled={busy}>
@@ -1040,6 +1073,36 @@ function Admin() {
                     <Icon />
                     <span>{title}</span>
                   </button>
+                  {kind === "site" && key === "site" && (
+                    <div className="subnav">
+                      {Object.entries({
+                        authorProfile: "Author profile",
+                        moveFacts: "Move at a glance",
+                        usage: "Usage",
+                        versionHistory: "Version history",
+                      }).map(([id, label]) => (
+                        <button
+                          key={id}
+                          className="outline"
+                          onClick={() => {
+                            hideMobile();
+                            const target = document.getElementById(id);
+                            target?.focus({ preventScroll: true });
+                            target?.scrollIntoView({
+                              block: "start",
+                              behavior: matchMedia(
+                                "(prefers-reduced-motion: reduce)",
+                              ).matches
+                                ? "instant"
+                                : "smooth",
+                            });
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {kind === key &&
                     [
                       "project",

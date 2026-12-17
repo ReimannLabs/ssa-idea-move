@@ -271,7 +271,7 @@ export function Site({ site = {}, save, busy }) {
         });
       }}
     >
-      <div className="prefPanel">
+      <div className="prefPanel" tabIndex={-1} id="authorProfile">
         <h2>Author profile</h2>
         <label>
           Display name
@@ -284,7 +284,7 @@ export function Site({ site = {}, save, busy }) {
           square
         />
       </div>
-      <div className="prefPanel">
+      <div className="prefPanel" tabIndex={-1} id="moveFacts">
         <h2>Move at a glance</h2>
         {facts.map((row, i) => (
           <div className="factEdit" key={i}>

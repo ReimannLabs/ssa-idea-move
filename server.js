@@ -1,5 +1,5 @@
 import { accounts } from "./accounts.js";
-import { usage, designs } from "./planning.js";
+import { recordDeployment, usage, designs } from "./planning.js";
 import { compress, extra, extraKinds, installStudio } from "./studio.js";
 import { writeFile } from "node:fs/promises";
 import { decodePlan } from "./space.js";
@@ -172,6 +172,15 @@ app.get("/api/admin/live/:id", (req, res) => {
   res.json({ title: form.title, charts });
 });
 app.get("/api/admin", (req, res) => res.json(list().map(safeItem)));
+function publicationDate(kind, published, id) {
+  if (!["update", "form"].includes(kind) || published !== true) return;
+  const prior = id && get(id);
+  if (prior) {
+    const body = JSON.parse(prior.body);
+    if (body.published) return body.publishedAt || prior.created;
+  }
+  return Date.now();
+}
 app.post("/api/admin/save", (req, res) => {
   const { id, kind, title, text, questions, published } = req.body;
   if (
@@ -208,6 +217,7 @@ app.post("/api/admin/save", (req, res) => {
       {
         title,
         ...props,
+        publishedAt: publicationDate(kind, published, id),
         pinHash,
         text,
         questions: kind === "form" ? questions : undefined,
@@ -315,6 +325,7 @@ app.use((err, req, res, next) =>
       : "Request failed. Check the file or input.",
   ),
 );
-app.listen(process.env.PORT || 3000, () =>
-  console.log("Move portal listening"),
-);
+app.listen(process.env.PORT || 3000, () => {
+  recordDeployment(db);
+  console.log("Move portal listening");
+});

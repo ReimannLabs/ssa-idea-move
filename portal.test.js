@@ -17,6 +17,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
       ...process.env,
       NODE_ENV: "test",
       PORT: "31547",
+      APP_REVISION: "abcdef123",
+      RELEASE_NOTE: "Example deployment",
       ADMIN_PASSWORD: password,
       DATA_DIR: dir,
     },
@@ -371,6 +373,17 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.ok(!(await all()).some((i) => i.formId === form.id));
 
   await click("Site settings");
+  await click("Usage");
+  await page.locator(".plot > div").first().waitFor();
+  assert.equal(await page.locator(".plot > div").count(), 30);
+  await page.locator(".meters button").nth(1).click();
+  await page
+    .locator("figcaption")
+    .getByText("Requests by day", { exact: false })
+    .waitFor();
+  await click("Version history");
+  await page.getByText("Example deployment").waitFor();
+  await click("Author profile");
   await fill("author", "Example author");
   await page.getByLabel("Value 1", { exact: true }).fill("North campus");
   await page.getByLabel("Profile picture").setInputFiles("public/hero/1.jpg");
@@ -380,6 +393,9 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByText("Settings saved").waitFor();
   await student.goto(base);
   await student.getByText("North campus").waitFor();
+  await student.locator(".publication").waitFor();
+  assert.equal(await student.locator(".footerGrid > div").count(), 4);
+  await student.getByText("Room plans").click();
   await student.getByText("Example author").waitFor();
   const pic = await student.locator(".author img").first().getAttribute("src");
   const profile = await fetch(base + pic);

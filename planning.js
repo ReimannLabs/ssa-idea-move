@@ -3,9 +3,20 @@ import { readdirSync, statSync } from "node:fs";
 import { catalog, validOptions } from "./furniture.js";
 
 const day = () => new Date().toISOString().slice(0, 10);
+export function recordDeployment(db) {
+  const revision = process.env.APP_REVISION;
+  if (revision && revision !== "local") {
+    db.prepare(
+      "INSERT INTO deployments SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM (SELECT revision FROM deployments ORDER BY rowid DESC LIMIT 1) WHERE revision=?)",
+    ).run(revision, Date.now(), process.env.RELEASE_NOTE || "", revision);
+  }
+}
 export function usage(app, db, dir) {
   db.exec(`CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, requests INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0, storage INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS visits(day TEXT,page TEXT,views INTEGER DEFAULT 0,seconds REAL DEFAULT 0,PRIMARY KEY(day,page))`);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS deployments(revision TEXT, started INTEGER, note TEXT)",
+  );
   function sample() {
     const date = day();
     const bytes = [dir, dir + "/files"].reduce(
@@ -86,7 +97,14 @@ export function usage(app, db, dir) {
     app.get("/api/admin/usage", authenticated, (req, res) => {
       sample();
       res.json({
-        days: db.prepare("SELECT * FROM daily ORDER BY day").all(),
+        deployments: db
+          .prepare("SELECT * FROM deployments ORDER BY rowid DESC")
+          .all(),
+        days: db
+          .prepare(
+            "SELECT daily.*, coalesce(sum(visits.views),0) views FROM daily LEFT JOIN visits USING(day) GROUP BY daily.day ORDER BY daily.day",
+          )
+          .all(),
         pages: db
           .prepare(
             "SELECT page,sum(views) views,round(sum(seconds)) seconds FROM visits GROUP BY page ORDER BY views DESC",

@@ -33,7 +33,7 @@ jobs:
           fi
       - run: sh deploy/test-update.sh
       - run: docker compose -f deploy/truenas.yaml config --quiet
-      - run: docker build --build-arg REVISION=${{ github.sha }} -t ghcr.io/reimannlabs/ssa-idea-move:main -t ghcr.io/reimannlabs/ssa-idea-move:${{ github.sha }} .
+      - run: docker build --build-arg RELEASE_NOTE="$(git log -1 --format=%s)" --build-arg REVISION=${{ github.sha }} -t ghcr.io/reimannlabs/ssa-idea-move:main -t ghcr.io/reimannlabs/ssa-idea-move:${{ github.sha }} .
       - name: Check packaged app before release
         run: |
           docker run -d --name portal-check --tmpfs /data:uid=1000,gid=1000 ghcr.io/reimannlabs/ssa-idea-move:main
