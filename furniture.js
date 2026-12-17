@@ -2,6 +2,7 @@
 export const catalog = {
   bench: ["Workbench", 6, 3, "#cd9555"],
   cube: ["Four cubicles + ceiling power", 10, 9, "#477464"],
+  advisor: ["Advisor U-shaped desk cubicle", 8, 8, "#52796d"],
   wall: ["Wall TV", 5, 0.45, "#254252"],
   rolling: ["Rolling TV", 5, 2, "#294c60"],
   desk: ["Student desk", 4, 2.5, "#bf844e"],
@@ -33,7 +34,20 @@ export function parts({ kind, color }) {
           height,
         );
   }
-  if (kind === "wall" || kind === "rolling" || kind === "board") {
+  if (kind === "advisor") {
+    // Rear and left privacy panels. Enter from the right, facing the open front.
+    box(color, 0, 0, -3.9, w, 0.2, 5.42);
+    box(color, -3.9, 0, 0.1, 0.2, d - 0.2, 3.42);
+    box(metal, 0, 5.42, -3.9, w, 0.2, 0.08);
+    box(metal, -3.9, 3.42, 0.1, 0.2, d - 0.2, 0.08);
+    // Two 24-inch work surfaces joined by the left return.
+    for (const z of [-2.8, 3]) {
+      box(wood, 0.1, 2.35, z, 7.8, 2, 0.15);
+      for (const x of [-3.5, 3.7]) box(metal, x, 0, z, 0.14, 1.7, 2.35);
+    }
+    box(wood, -2.8, 2.35, 0.1, 2, 3.8, 0.15);
+    box(metal, -3.5, 2.15, 0.1, 0.14, 4.2, 0.2);
+  } else if (kind === "wall" || kind === "rolling" || kind === "board") {
     if (kind !== "wall") {
       for (const x of [-1.6, 1.6]) {
         box(metal, x, 0.25, 0, 0.22, d, 0.16);

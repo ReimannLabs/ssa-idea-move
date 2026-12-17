@@ -4,6 +4,8 @@ import { Fa } from "./Icons.jsx";
 const notes = {
   bench: "A wide work surface with a lower shelf for tools and materials.",
   cube: "Four divided workstations sharing one ceiling power connection.",
+  advisor:
+    "U-shaped desk with a 5½ ft back panel and a 3½ ft left panel. Open front and right-side entry.",
   wall: "A fixed display that attaches to a solid wall segment.",
   rolling: "A display on casters for presentations across work zones.",
   desk: "A compact work surface for one student.",
@@ -16,6 +18,7 @@ const notes = {
 };
 const names = {
   cube: "Cubicle block",
+  advisor: "Advisor U-desk",
   printer: "3D printer",
   seat: "Chair",
   shelf: "Shelving",

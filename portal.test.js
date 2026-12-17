@@ -495,7 +495,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
-  await click("Add Workbench");
+  await click("Add Advisor U-shaped desk cubicle");
   await page.keyboard.press("r");
   await page.keyboard.press("Control+d");
   await page.keyboard.press("Delete");
@@ -505,6 +505,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await page.request.get(base + "/api/admin/designs")
   ).json();
   assert.equal(latest.file, first.id);
+  const saved = await (
+    await page.request.get(base + "/api/admin/designs/" + latest.id)
+  ).json();
+  assert.deepEqual(
+    saved.objects.map((o) => [o.kind, o.angle]),
+    [
+      ["advisor", 90],
+      ["advisor", 90],
+    ],
+  );
   assert.equal((await fetch(base + "/api/designs/" + latest.id)).status, 404);
   await page.reload();
   await page.getByText(/v3 · Saved/).waitFor();
