@@ -212,6 +212,8 @@ export function usePlan(shared, data, active) {
       objects: snapshot.objects,
       colors: snapshot.colors,
     });
+    meta.pending = 0;
+    meta.shared = 0;
     reload((rows) => [meta, ...rows]);
     return meta;
   }
@@ -298,13 +300,15 @@ export function usePlan(shared, data, active) {
         ))
     )
       return;
+    visibility({ published: !plan.published });
+  }
+  function visibility(change) {
+    if (dirty || !plan.id) return;
     run("Updating", async () => {
-      const { published } = await request(base + "/" + plan.id, {
-        published: !plan.published,
-      });
-      replace({ ...live.current, published });
+      const next = await request(base + "/" + plan.id, change);
+      replace({ ...live.current, ...next });
       reload((rows) =>
-        rows.map((r) => (r.id === plan.id ? { ...r, published } : r)),
+        rows.map((r) => (r.id === plan.id ? { ...r, ...next } : r)),
       );
     });
   }
@@ -333,6 +337,7 @@ export function usePlan(shared, data, active) {
     open,
     save,
     publish,
+    visibility,
     update,
     change: commit,
     travel,

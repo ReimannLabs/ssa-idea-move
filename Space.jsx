@@ -182,7 +182,7 @@ function Plan({ data, active, select, state, readOnly }) {
   );
 }
 import { Editor } from "./Editor.jsx";
-export function Space({ shared, onClose }) {
+export function Space({ shared, onClose, user, internal = false }) {
   const latest = useRef();
 
   const [data, set] = useState(),
@@ -191,6 +191,7 @@ export function Space({ shared, onClose }) {
     [notice, warn] = useState(""),
     [ready, loaded] = useState(false);
   const state = usePlan(shared, data, active);
+  state.canPublish = !user || !!user.publisher;
   latest.current = state;
   latest.current.active = active;
   const frame = useRef(),
@@ -227,6 +228,7 @@ export function Space({ shared, onClose }) {
             data,
             fallback,
             shared ? null : latest,
+            internal,
           );
           viewer.current.highlight(latest.current.active);
           viewer.current.selection(latest.current.selection);
@@ -254,6 +256,18 @@ export function Space({ shared, onClose }) {
     () => viewer.current?.selection(state.selection),
     [state.selection],
   );
+  if (user && !data)
+    return (
+      <div>
+        <button onClick={onClose}>Back to dashboard</button>
+        <p>
+          {notice ||
+            (data === null
+              ? "The coordinator has not imported the layout yet."
+              : "Loading layout…")}
+        </p>
+      </div>
+    );
   if (data === null)
     return (
       <div className="space">

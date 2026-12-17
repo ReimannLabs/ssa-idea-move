@@ -96,7 +96,7 @@ export function usage(app, db, dir) {
     });
   };
 }
-export function designs(app, db, authenticated) {
+export function designs(app, db, signed, authenticated) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS designs(id TEXT PRIMARY KEY,file TEXT,name TEXT,version INTEGER,created INTEGER,body TEXT,published INTEGER DEFAULT 0,UNIQUE(file,version))",
   );
@@ -105,15 +105,81 @@ export function designs(app, db, authenticated) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS space_names(file TEXT PRIMARY KEY REFERENCES designs(id) ON DELETE CASCADE, title TEXT NOT NULL)",
   );
+  const columns = db.prepare("PRAGMA table_info(designs)").all();
+  for (const [col, spec] of Object.entries({
+    owner: "TEXT NOT NULL DEFAULT 'admin'",
+    shared: "INTEGER DEFAULT 0",
+    pending: "INTEGER DEFAULT 0",
+  })) {
+    if (!columns.some((c) => c.name === col))
+      db.exec("ALTER TABLE designs ADD COLUMN " + col + " " + spec);
+  }
+  const visibility = "shared=1 OR (?=1 AND (pending=1 OR published=1))";
+  app.get("/api/community", signed, (req, res) => {
+    const rows = db
+      .prepare(
+        "SELECT id,name,version,created,published,shared,pending,owner FROM designs WHERE " +
+          visibility +
+          " ORDER BY created DESC",
+      )
+      .all(+!!req.user.admin);
+    const users = new Map(
+      db
+        .prepare("SELECT id,username FROM planners")
+        .all()
+        .map((u) => [u.id, u.username]),
+    );
+    res.json(
+      rows.map(({ owner, pending, ...v }) => ({
+        ...v,
+        author: users.get(owner) || "Coordinator",
+        pending: req.user.admin ? pending : undefined,
+      })),
+    );
+  });
+  app.get("/api/community/:id", signed, (req, res) => {
+    const row = db
+      .prepare(
+        "SELECT id,name,version,body FROM designs WHERE id=? AND (" +
+          visibility +
+          ")",
+      )
+      .get(req.params.id, +!!req.user.admin);
+    if (!row) return res.sendStatus(404);
+    const { body, ...meta } = row;
+    res.json({
+      ...meta,
+      ...JSON.parse(body),
+      layout: JSON.parse(
+        db.prepare("SELECT plan FROM layout WHERE id=1").get().plan,
+      ),
+    });
+  });
+  app.post("/api/admin/review/:id", authenticated, (req, res) => {
+    const action = req.body.action;
+    if (!["approve", "decline", "withdraw"].includes(action))
+      return res.sendStatus(400);
+    const result = db
+      .prepare(
+        "UPDATE designs SET pending=0,published=? WHERE id=? AND " +
+          (action === "withdraw" ? "published=1" : "pending=1"),
+      )
+      .run(+(action === "approve"), req.params.id);
+    if (!result.changes)
+      return res
+        .status(409)
+        .json({ error: "This version has changed. Refresh the dashboard." });
+    res.json({ ok: true });
+  });
   const fields = "id,file,name,version,created,published";
-  app.post("/api/admin/space-projects/:file", authenticated, (req, res) => {
+  app.post("/api/admin/space-projects/:file", signed, (req, res) => {
     const file = req.params.file;
     const { action, title, latest, published } = req.body;
     const current = db
       .prepare(
-        "SELECT id FROM designs WHERE file=? ORDER BY version DESC LIMIT 1",
+        "SELECT id FROM designs WHERE file=? AND owner=? ORDER BY version DESC LIMIT 1",
       )
-      .get(file);
+      .get(file, req.user.id);
     if (!current) return res.sendStatus(404);
     if (
       action === "rename" &&
@@ -142,7 +208,7 @@ export function designs(app, db, authenticated) {
   });
   for (const admin of [true, false]) {
     const path = admin ? "/api/admin/designs" : "/api/designs";
-    const guard = admin ? authenticated : (req, res, next) => next();
+    const guard = admin ? signed : (req, res, next) => next();
     app.get(path, guard, (req, res) =>
       res.json(
         db
@@ -150,22 +216,26 @@ export function designs(app, db, authenticated) {
             "SELECT " +
               fields +
               (admin
-                ? ", (SELECT title FROM space_names WHERE file=designs.file) AS projectTitle"
+                ? ", shared,pending,(SELECT title FROM space_names WHERE file=designs.file) AS projectTitle"
                 : "") +
               " FROM designs " +
-              (admin ? "" : "WHERE published=1") +
+              (admin ? "WHERE owner=?" : "WHERE published=1") +
               " ORDER BY created DESC,rowid DESC",
           )
-          .all(),
+          .all(...(admin ? [req.user.id] : [])),
       ),
     );
     app.get(path + "/:id", guard, (req, res) => {
       const row = db
         .prepare(
-          "SELECT * FROM designs WHERE id=?" +
-            (admin ? "" : " AND published=1"),
+          "SELECT " +
+            fields +
+            ",body" +
+            (admin ? ",shared,pending" : "") +
+            " FROM designs WHERE id=?" +
+            (admin ? " AND owner=?" : " AND published=1"),
         )
-        .get(req.params.id);
+        .get(req.params.id, ...(admin ? [req.user.id] : []));
       if (!row) return res.sendStatus(404);
       const { body, ...meta } = row;
       res.json({
@@ -181,10 +251,11 @@ export function designs(app, db, authenticated) {
       });
     });
   }
-  app.post("/api/admin/designs", authenticated, (req, res) => {
+  app.post("/api/admin/designs", signed, (req, res) => {
     const { file, name, objects, colors } = req.body;
     const plan = db.prepare("SELECT plan FROM layout WHERE id=1").get();
     if (
+      (file !== undefined && typeof file !== "string") ||
       !plan ||
       typeof name !== "string" ||
       !name.trim() ||
@@ -218,25 +289,29 @@ export function designs(app, db, authenticated) {
       )
     )
       return res.sendStatus(400);
+    const owns = db.prepare("SELECT 1 FROM media WHERE id=? AND owner=?");
+    if (objects.some((o) => o.screen && !owns.get(o.screen, req.user.id)))
+      return res.sendStatus(403);
     const last =
       file &&
       db
         .prepare(
-          "SELECT version FROM designs WHERE file=? ORDER BY version DESC LIMIT 1",
+          "SELECT version FROM designs WHERE file=? AND owner=? ORDER BY version DESC LIMIT 1",
         )
-        .get(file);
+        .get(file, req.user.id);
     if (file && !last) return res.sendStatus(400);
     const id = randomUUID(),
       created = Date.now(),
       version = (last?.version || 0) + 1;
     db.prepare(
-      "INSERT INTO designs(id,file,name,version,created,body) VALUES(?,?,?,?,?,?)",
+      "INSERT INTO designs(id,file,name,version,created,owner,body) VALUES(?,?,?,?,?,?,?)",
     ).run(
       id,
       file || id,
       name.trim(),
       version,
       created,
+      req.user.id,
       JSON.stringify({
         colors,
         objects: objects.map(
@@ -279,14 +354,26 @@ export function designs(app, db, authenticated) {
       published: 0,
     });
   });
-  app.post("/api/admin/designs/:id", authenticated, (req, res) => {
-    const published = req.body.published === true;
-    if (
-      !db
-        .prepare("UPDATE designs SET published=? WHERE id=?")
-        .run(+published, req.params.id).changes
-    )
-      return res.sendStatus(404);
-    res.json({ published });
+  app.post("/api/admin/designs/:id", signed, (req, res) => {
+    const id = req.params.id;
+    const row = db
+      .prepare(
+        "SELECT published,shared,pending FROM designs WHERE id=? AND owner=?",
+      )
+      .get(id, req.user.id);
+    if (!row) return res.sendStatus(404);
+    const { published, shared, pending } = req.body;
+    if (typeof shared === "boolean") row.shared = +shared;
+    else if (typeof pending === "boolean" && !row.published)
+      row.pending = +pending;
+    else if (typeof published === "boolean") {
+      if (published && !req.user.publisher) return res.sendStatus(403);
+      row.published = +published;
+      row.pending = 0;
+    } else return res.sendStatus(400);
+    db.prepare(
+      "UPDATE designs SET published=?,shared=?,pending=? WHERE id=?",
+    ).run(row.published, row.shared, row.pending, id);
+    res.json(row);
   });
 }

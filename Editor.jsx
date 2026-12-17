@@ -486,13 +486,41 @@ function Versions({ state: s, hide }) {
   }
   return (
     <div className="saves">
+      <b>Version access</b>
       <button
-        className="primary"
         disabled={!!busy || !plan.id || dirty}
-        onClick={s.publish}
+        onClick={() => s.visibility({ shared: !plan.shared })}
       >
-        {plan.published ? "Unpublish" : "Publish version"}
+        {plan.shared ? "Stop sharing with members" : "Share with members"}
       </button>
+      {!s.canPublish && !plan.published ? (
+        <button
+          className="primary"
+          disabled={!!busy || !plan.id || dirty}
+          onClick={() => s.visibility({ pending: !plan.pending })}
+        >
+          {plan.pending ? "Cancel review request" : "Request public review"}
+        </button>
+      ) : (
+        <button
+          className="primary"
+          disabled={!!busy || !plan.id || dirty}
+          onClick={s.publish}
+        >
+          {plan.published ? "Unpublish" : "Publish version"}
+        </button>
+      )}
+      <small>
+        {dirty || !plan.id
+          ? "Save to share this version."
+          : plan.published
+            ? "Publicly visible"
+            : plan.pending
+              ? "Awaiting coordinator approval"
+              : plan.shared
+                ? "Visible to signed-in members"
+                : "Private"}
+      </small>
       <a href="/designs" target="_blank" rel="noreferrer">
         Public proposals ↗
       </a>
@@ -509,7 +537,13 @@ function Versions({ state: s, hide }) {
           </strong>
           <small>
             {date(v.created)}
-            {v.published ? " · Public" : ""}
+            {v.published
+              ? " · Public"
+              : v.pending
+                ? " · Pending"
+                : v.shared
+                  ? " · Members"
+                  : ""}
           </small>
         </button>
       ))}

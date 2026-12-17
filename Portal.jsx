@@ -178,13 +178,21 @@ export function Policy({ privacy }) {
             aggregate results. Published pages, documents, project materials and
             space proposals are accessible to anyone.
           </p>
+          <h2>Planner accounts</h2>
+          <p>
+            We store usernames, salted password hashes, uploaded images and
+            saved layouts. Shared versions show your username and layout to
+            signed-in members. Review requests give the coordinator access to
+            the submitted version. Published versions and their screen images
+            are public. New versions start private.
+          </p>
           <h2>Usage and storage</h2>
           <p>
             The app keeps daily totals for page views, visible time, requests,
             errors, response sizes and storage for 30 days. These metrics omit
             IP addresses, individual identifiers, query strings and answers. The
-            app uses a temporary cookie for coordinator sign-in and remembers
-            sidebar preferences locally.
+            app uses a temporary cookie for sign-in and remembers sidebar
+            preferences locally.
           </p>
           <p>
             Cloudflare handles connections and may process IP addresses and

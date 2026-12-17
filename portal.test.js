@@ -671,7 +671,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await post("save", { ...documentItem, published: false });
   assert.ok(!(await published()).some((i) => i.id === documentItem.id));
   await click("Sign out");
-  await page.getByText("Coordinator sign in").waitFor();
+  await page.getByText("Workspace sign in").waitFor();
 });
 
 test("historical columns, repeated labels and skipped choices stay distinct", async () => {

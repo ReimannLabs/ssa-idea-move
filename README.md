@@ -1,12 +1,12 @@
 # DCE Idea School Move Hub
 
-A single-coordinator portal for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. Only updates published in the coordinator workspace appear on the site. Use Site settings to edit the homepage facts and the author profile displayed on updates. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
+A portal with a coordinator and invited space planners for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. Only updates published in the coordinator workspace appear on the site. Use Site settings to edit the homepage facts and the author profile displayed on updates. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
 
 ## Local development
 
-Use Node 24 and npm. Run `npm ci`, then `npm run build`. Set ADMIN_PASSWORD in the server environment to a unique random password of at least 16 characters. Run `npm start` and visit http://localhost:3000/admin. Without this setting the public site and response collection still work, but login is disabled. Rebuild after frontend edits and restart after server edits.
+Use Node 24 and npm. Run `npm ci`, then `npm run build`. Set ADMIN_PASSWORD in the server environment to a unique random password of at least 16 characters. Run `npm start` and visit http://localhost:3000/admin. Without this setting the public site and response collection still work, but coordinator login is disabled. Rebuild after frontend edits and restart after server edits.
 
-Run `npx playwright install chromium` once, then `npm test` after building. To use system Chromium instead, run `CHROMIUM=/usr/bin/chromium npm test`. Tests start an isolated server on port 31547 and use temporary data.
+Run `npx playwright install chromium` once, then `npm test` after building. To use system Chromium instead, run `CHROMIUM=/usr/bin/chromium npm test`. Tests start isolated servers on ports 31547 and 31548 and use temporary data.
 
 ## Coordinator workflow
 
@@ -97,3 +97,9 @@ Site settings reports 30 UTC days starting at installation. Public page loads an
 ### Furniture placement
 
 Drag an item in either view. In 3D, drag empty space to orbit. Set **Grid** to 3 inches, 6 inches, 1 foot (default), 2 feet or Off. **Snap to walls** aligns the back of the item with a nearby solid wall long enough to fit it. Wall contact takes priority over grid spacing. Hold Alt during a drag to bypass both guides. For exact placement, edit coordinates directly. **Snap selected** reapplies the guides to one item. Changing guides leaves existing furniture in place. Save a version to keep the positions. Public views hide the guides and disable editing.
+
+## Planner accounts
+
+Sign in at `/admin` with the coordinator password and a blank username or `admin`. In **Accounts**, create a username and send the one-time setup link privately. Anyone with the link can claim that account for seven days or until it is used. The recipient sets a password of at least 12 characters and subsequently signs in with their username and password. Resetting a password invalidates current sessions and issues a fresh link. Disabling an account blocks access and retains its projects.
+
+Planners can see the imported building plan and manage their own projects. Existing projects belong to the coordinator. Every new save starts private. In **Versions**, owners can share a snapshot with all signed-in users or request public review independently. **Shared spaces** lets the coordinator preview requests, approve or decline them and withdraw published versions. Grant publishing access in **Accounts** to allow a planner to publish their own versions directly. Revoking permission or disabling the account leaves already published versions online until withdrawn.

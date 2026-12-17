@@ -3,7 +3,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export function mount(host, data, fallback, editor) {
+export function mount(host, data, fallback, editor, internal = false) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -340,7 +340,8 @@ export function mount(host, data, fallback, editor) {
             screen.visible = false;
             group.add(screen);
             const texture = new T.TextureLoader().load(
-              (editor ? "/api/admin/media/" : "/api/media/") + o.screen,
+              (editor || internal ? "/api/admin/media/" : "/api/media/") +
+                o.screen,
               () => {
                 if (!group.parent || closed) return;
                 texture.colorSpace = T.SRGBColorSpace;

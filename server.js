@@ -1,3 +1,4 @@
+import { accounts } from "./accounts.js";
 import { usage, designs } from "./planning.js";
 import { compress, extra, extraKinds, installStudio } from "./studio.js";
 import { writeFile } from "node:fs/promises";
@@ -39,8 +40,7 @@ function save(kind, body, id = randomUUID()) {
   ).run(id, kind, JSON.stringify(body), Date.now());
   return id;
 }
-const app = express(),
-  sessions = new Map();
+const app = express();
 app.disable("x-powered-by");
 const metrics = usage(app, db, dir);
 app.use((req, res, next) => {
@@ -130,48 +130,21 @@ app.post("/api/respond", limit(150), (req, res) => {
   });
   res.json({ ok: true });
 });
-const token = (req) => req.headers.cookie?.match(/(?:^|; )move=([^;]+)/)?.[1];
-app.post("/api/login", limit(8), (req, res) => {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password || password.length < 16)
-    return fail(
-      res,
-      "Set ADMIN_PASSWORD to at least 16 characters on the server.",
-    );
-  if (
-    !valid(req.body.password) ||
-    !timingSafeEqual(hash(password), hash(req.body.password))
-  )
-    return res.status(401).json({ error: "Incorrect password." });
-  const key = randomUUID();
-  for (const [id, time] of sessions) if (time < Date.now()) sessions.delete(id);
-  sessions.set(key, Date.now() + 28800000);
-  res
-    .cookie("move", key, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 28800000,
-    })
-    .json({ ok: true });
-});
-const authenticated = (req, res, next) =>
-  sessions.get(token(req)) > Date.now()
-    ? next()
-    : res.status(401).json({ error: "Please sign in." });
+const { signed, authenticated } = accounts(app, db, limit);
 metrics(authenticated, limit);
-designs(app, db, authenticated);
-installStudio(app, db, authenticated, list);
+designs(app, db, signed, authenticated);
+installStudio(app, db, authenticated, list, signed);
 installBoards(app, db, get, save, authenticated);
-app.use("/api/admin", authenticated);
+
 // The NAS retains the private layout across container replacements.
 db.exec(
   "CREATE TABLE IF NOT EXISTS layout (id INTEGER PRIMARY KEY, plan TEXT NOT NULL)",
 );
-app.get("/api/admin/space", (req, res) => {
+app.get("/api/admin/space", signed, (req, res) => {
   const row = db.prepare("SELECT plan FROM layout WHERE id=1").get();
   res.json(row ? JSON.parse(row.plan) : null);
 });
+app.use("/api/admin", authenticated);
 app.post("/api/admin/space", limit(8), (req, res) => {
   let plan;
   try {
@@ -199,10 +172,6 @@ app.get("/api/admin/live/:id", (req, res) => {
   res.json({ title: form.title, charts });
 });
 app.get("/api/admin", (req, res) => res.json(list().map(safeItem)));
-app.post("/api/admin/logout", (req, res) => {
-  sessions.delete(token(req));
-  res.clearCookie("move").json({ ok: true });
-});
 app.post("/api/admin/save", (req, res) => {
   const { id, kind, title, text, questions, published } = req.body;
   if (

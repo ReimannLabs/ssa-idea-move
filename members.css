@@ -1,0 +1,97 @@
+.memberHome {
+  padding-block: 20px;
+}
+.memberArea {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.memberArea h1 {
+  font-size: clamp(24px, 3vw, 34px);
+  margin: 16px 0;
+}
+.memberArea h2,
+.memberHome h2 {
+  font-size: 20px;
+  margin: 22px 0 10px;
+}
+.memberRow,
+.memberForm,
+.memberHead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.memberHead {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.memberHead img {
+  width: 112px;
+}
+.memberHome > .memberHead b {
+  margin-left: auto;
+}
+.memberRow,
+.memberForm,
+.inviteBox {
+  padding: 18px;
+  border: 1px solid #d5e1dc;
+  border-radius: 12px;
+  background: #fff;
+  margin: 12px 0;
+}
+.memberRow > div,
+.memberForm label:first-child {
+  flex: 1 1 170px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memberRow span:not(.symbol) {
+  display: block;
+  color: #566860;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.memberArea .memberForm label,
+.memberArea .memberRow label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.memberArea input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #006346;
+  margin: 0;
+}
+.memberForm label:first-child {
+  flex-direction: column;
+  align-items: stretch !important;
+}
+.memberRow.personal,
+.inviteBox {
+  background: #ecf7f1;
+}
+.memberRow.personal h2 {
+  margin-top: 0;
+}
+.memberRow.personal p {
+  margin-bottom: 0;
+}
+.inviteBox input {
+  margin: 0 0 12px;
+}
+.memberArea .memberRow button,
+.memberArea .memberForm button {
+  font-size: 14px;
+  min-height: 36px;
+}
+.memberArea .space {
+  width: 100%;
+}
+.memberHome:has(.plannerApp) {
+  max-width: none;
+}

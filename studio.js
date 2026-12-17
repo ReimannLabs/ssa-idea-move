@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import catalog from "./fontCatalog.json" with { type: "json" };
 const jobs = new Map();
 export function stage(req, i, phase) {
-  const id = req.get("X-Transfer");
-  if (!id || id.length > 60) return;
+  const transfer = req.get("X-Transfer");
+  if (!transfer || transfer.length > 60) return;
+  const id = req.user.id + ":" + transfer;
   if (!jobs.has(id)) {
     jobs.set(id, []);
     setTimeout(() => jobs.delete(id), 120000).unref();
@@ -113,10 +114,17 @@ export function extra(kind, b) {
       ? { banner: b.banner }
       : {};
 }
-export function installStudio(app, db, authenticated, list) {
+export function installStudio(app, db, authenticated, list, signed) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,bytes BLOB, created INTEGER);CREATE TABLE IF NOT EXISTS fonts(name TEXT PRIMARY KEY,bytes BLOB)",
   );
+  if (
+    !db
+      .prepare("PRAGMA table_info(media)")
+      .all()
+      .some((c) => c.name === "owner")
+  )
+    db.exec("ALTER TABLE media ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'");
   app.get("/api/media/:id", (req, res) => {
     const id = req.params.id;
     const shared = list(
@@ -148,15 +156,27 @@ export function installStudio(app, db, authenticated, list) {
     if (!row) return res.sendStatus(404);
     res.type("image/webp").send(Buffer.from(row.bytes));
   }
-  app.get("/api/admin/media/:id", authenticated, (req, res) =>
-    send(req.params.id, res),
-  );
-  app.get("/api/admin/transfer/:id", authenticated, (req, res) =>
-    res.json(jobs.get(req.params.id) || []),
+  app.get("/api/admin/media/:id", signed, (req, res) => {
+    const id = req.params.id;
+    if (
+      !db
+        .prepare("SELECT 1 FROM media WHERE id=? AND owner=?")
+        .get(id, req.user.id) &&
+      !db
+        .prepare(
+          "SELECT 1 FROM designs d,json_each(d.body,'$.objects') o WHERE (d.shared=1 OR (?=1 AND (d.pending=1 OR d.published=1))) AND json_extract(o.value,'$.screen')=? LIMIT 1",
+        )
+        .get(+!!req.user.admin, id)
+    )
+      return res.sendStatus(404);
+    send(id, res);
+  });
+  app.get("/api/admin/transfer/:id", signed, (req, res) =>
+    res.json(jobs.get(req.user.id + ":" + req.params.id) || []),
   );
   app.post(
     "/api/admin/media",
-    authenticated,
+    signed,
     multer({ limits: { fileSize: 25000000, files: 1 } }).single("file"),
     async (req, res) => {
       const id = randomUUID();
@@ -166,7 +186,9 @@ export function installStudio(app, db, authenticated, list) {
         0,
         req.body.square ? 960 : 2000,
       );
-      db.prepare("INSERT INTO media VALUES(?,?,?)").run(id, bytes, Date.now());
+      db.prepare(
+        "INSERT INTO media(id,bytes,created,owner) VALUES(?,?,?,?)",
+      ).run(id, bytes, Date.now(), req.user.id);
       res.json({ id });
     },
   );

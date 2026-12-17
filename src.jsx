@@ -1,3 +1,4 @@
+import { Accounts, Community, MemberHome } from "./Members.jsx";
 import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
   defaults,
@@ -730,7 +731,7 @@ function Public() {
           </div>
           <a href="/admin">
             <LockKeyhole />
-            Coordinator sign in
+            Sign in
           </a>
         </div>
         <div className="wrap legal">
@@ -764,6 +765,8 @@ function Public() {
 const sections = {
   project: ["Projects", Folder],
   space: ["New space", () => <Fa name="cube" />],
+  community: ["Shared spaces", () => <Fa name="people-group" />],
+  accounts: ["Accounts", () => <Fa name="user-gear" />],
   meeting: ["Meetings", CalendarDays],
   document: ["Documents", () => <Fa name="file-lines" />],
   page: ["Pages", () => <Fa name="table-cells-large" />],
@@ -774,6 +777,10 @@ const sections = {
   response: ["Responses", Inbox],
 };
 function Admin() {
+  const [user, identify] = useState(null);
+  const [invite, claim] = useState(() =>
+    location.hash.match(/^#activate=([a-z0-9._-]+):([a-f0-9]{64})$/),
+  );
   const [boards, setBoards] = useState([]);
   const [collapsed, collapse] = useState(
     () =>
@@ -816,18 +823,23 @@ function Admin() {
     say("");
     try {
       const msg = await action?.();
-      set(await api("admin"));
+      const identity = await api("session");
+      if (identity.admin) set(await api("admin"));
+      identify(identity);
       open(null);
       say(msg || "");
     } catch (e) {
-      if (e.message === "Please sign in.") set(null);
-      else warn(e.message);
+      if (e.message === "Please sign in.") {
+        set(null);
+        identify(null);
+      } else warn(e.message);
     } finally {
       wait(false);
     }
   }
   useEffect(() => {
-    run();
+    if (invite) history.replaceState(null, "", "/admin");
+    else run();
     const narrow = matchMedia("(max-width:760px)");
     const fold = () => {
       if (narrow.matches) collapse(true);
@@ -844,7 +856,15 @@ function Admin() {
       v = Object.fromEntries(f);
     run(async () => {
       if (!items) {
-        await api("login", v);
+        if (invite) {
+          if (v.password !== v.repeat) throw Error("Passwords do not match.");
+          await api("activate", {
+            username: v.username,
+            password: v.password,
+            invite: invite[2],
+          });
+          claim(null);
+        } else await api("login", v);
         return;
       }
       if (upload) {
@@ -873,6 +893,7 @@ function Admin() {
       return v.published ? "Published" : "Saved privately";
     });
   }
+  if (user && !user.admin) return <MemberHome user={user} api={api} />;
   const visible = items?.filter(
     (i) =>
       i.kind === kind &&
@@ -938,18 +959,51 @@ function Admin() {
                 alt="DCE Idea School"
               />
             </a>
-            <h2>Coordinator sign in</h2>
+            <h2>{invite ? "Set your password" : "Workspace sign in"}</h2>
+            <label>
+              Username
+              <input
+                name="username"
+                autoComplete="username"
+                placeholder="admin"
+                defaultValue={invite?.[1] || ""}
+                readOnly={!!invite}
+              />
+            </label>
             <label>
               Password
               <input
-                autoComplete="current-password"
+                autoComplete={invite ? "new-password" : "current-password"}
+                minLength={invite ? 12 : undefined}
+                maxLength={invite ? 256 : undefined}
                 name="password"
                 type="password"
                 required
               />
             </label>
             <ErrorText error={error} />
-            <button disabled={busy}>Sign in</button>
+            {invite ? (
+              <>
+                <label>
+                  Confirm password
+                  <input
+                    type="password"
+                    name="repeat"
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
+                <p>Use at least 12 characters.</p>
+              </>
+            ) : (
+              <p>
+                Members use their username. Coordinators can leave it blank. For
+                first sign-in, use your setup link.
+              </p>
+            )}
+            <button disabled={busy}>
+              {invite ? "Set password and sign in" : "Sign in"}
+            </button>
           </form>
           <div className="loginPhoto">
             <Slideshow login />
@@ -1049,6 +1103,10 @@ function Admin() {
                   />
                   <Usage items={items} />
                 </>
+              ) : kind === "accounts" ? (
+                <Accounts api={api} />
+              ) : kind === "community" ? (
+                <Community api={api} admin />
               ) : kind === "space" ? (
                 <Space
                   onClose={() => {
