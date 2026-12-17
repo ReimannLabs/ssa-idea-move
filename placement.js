@@ -1,4 +1,4 @@
-import { catalog } from "./furniture.js";
+import { dimensions } from "./furniture.js";
 
 // Feet from the wall centerline to the outside of its baseboard.
 const trim = 0.36;
@@ -12,7 +12,7 @@ export function placement(item, point, data, { grid, walls }, free = false) {
     z: clamp(round(z), 0, data.depth),
   };
   if (free || !walls) return base;
-  const [, width, depth] = catalog[item.kind];
+  const [, width, depth] = dimensions(item);
   let distance = 1.25,
     best;
   for (const s of data.segments) {

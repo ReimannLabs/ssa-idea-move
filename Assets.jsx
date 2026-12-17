@@ -2,7 +2,21 @@ import React, { useState, useEffect, useRef } from "react";
 import { catalog, parts } from "./furniture.js";
 import { Fa } from "./Icons.jsx";
 const notes = {
-  bench: "A wide work surface with a lower shelf for tools and materials.",
+  bench:
+    "Extend from 3 to 24 ft. Support posts repeat at intervals of up to 6 ft.",
+  x1c: "Fits on a selected desk, counter, table or bench. Otherwise adds a workbench.",
+  laser:
+    "Fits on a selected desk, counter, table or bench. Otherwise adds a workbench.",
+  peg: "Black or white wall panel above counter height. Expand from 2 to 16 ft.",
+  counter: "Wall-mounted worktop with brackets. Expand from 2 to 24 ft.",
+  pair: "Side-by-side desks with chairs and a shared divider against a wall.",
+  island:
+    "Facing desks with chairs, a privacy divider and a ceiling power drop.",
+  station: "Cubicle-size desktop with a chair and two-drawer file cabinet.",
+  drawers: "Three drawers for tools and small supplies.",
+  cupboard: "Wide, low cabinet with double doors.",
+  locker: "Tall, double-door storage for larger projects.",
+  bins: "Twelve open cubbies for project materials.",
   cube: "Four divided workstations sharing one ceiling power connection.",
   advisor:
     "U-shaped desk with a 5½ ft back panel and a 3½ ft left panel. Open front and right-side entry.",
@@ -17,6 +31,15 @@ const notes = {
   sofa: "Soft seating for reading, meetings and independent work.",
 };
 const names = {
+  x1c: "Bambu Lab X1C",
+  laser: "Glowforge Plus HD",
+  pair: "Wall pair",
+  island: "Center pair",
+  station: "Student station",
+  drawers: "Drawers",
+  cupboard: "Wide cabinet",
+  locker: "Tall cabinet",
+  bins: "Cubbies",
   cube: "Cubicle block",
   advisor: "Advisor U-desk",
   printer: "3D printer",
@@ -35,10 +58,12 @@ const boxes = Object.fromEntries(
     parts({ kind, color: row[3] }),
   ]),
 );
-export function size(k) {
+export function size(k, width) {
   const [, w, d] = catalog[k];
-  const max = Math.max(...boxes[k].map((p) => p.y + p.h));
-  return [w, d, +max.toFixed(2)].join(" × ") + " ft";
+  const max =
+    Math.max(...boxes[k].map((p) => p.y + p.h)) -
+    Math.min(...boxes[k].map((p) => p.y));
+  return [width ?? w, d, +max.toFixed(2)].join(" × ") + " ft";
 }
 // A tiny orthographic projection shares the planner's actual meshes and
 // dimensions. No extra WebGL context is needed for each library tile.

@@ -1,3 +1,4 @@
+import { catalog, parts, validOptions } from "./furniture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { placement } from "./placement.js";
@@ -38,4 +39,46 @@ test("short walls are skipped and grid can be switched off independently", () =>
     }),
     { x: 3, z: 1 },
   );
+});
+
+test("extended work surfaces have intermediate posts and support equipment", () => {
+  const bench = {
+    kind: "bench",
+    color: "#ff8844",
+    width: 13,
+    gear: ["x1c", "laser"],
+    offset: 1,
+  };
+  assert.ok(validOptions(bench));
+  const boxes = parts(bench);
+  assert.equal(boxes.filter((p) => p.h === 3 && p.y === 0).length, 8);
+  assert.equal(
+    Math.min(...boxes.filter((p) => p.y >= 3.2).map((p) => p.y)),
+    3.2,
+  );
+  assert.ok(!validOptions({ ...bench, width: 4 }));
+  assert.ok(!validOptions({ ...bench, gear: ["seat"] }));
+  assert.ok(!validOptions({ ...bench, offset: 5 }));
+  assert.ok(!validOptions({ ...bench, width: 300 }));
+  assert.ok(!validOptions({ kind: "peg", width: 4, color: "#ff8844" }));
+  assert.ok(validOptions({ kind: "peg", width: 16, color: "#ffffff" }));
+  assert.equal(
+    placement(bench, { x: 5, z: 1 }, room, { walls: true }).angle,
+    undefined,
+  );
+});
+test("all asset models have finite, positive dimensions and stay within nominal footprints including trim", () => {
+  for (const [kind, [, w, d, color]] of Object.entries(catalog)) {
+    const pieces = parts({ kind, color });
+    assert.ok(pieces.length);
+    for (const p of pieces) {
+      assert.ok([p.x, p.y, p.z, p.a, p.b, p.h].every(Number.isFinite), kind);
+      assert.ok(p.a > 0 && p.b > 0 && p.h > 0, kind);
+      assert.ok(
+        Math.abs(p.x) + p.a / 2 <= w / 2 + 0.1 &&
+          Math.abs(p.z) + p.b / 2 <= d / 2 + 0.1,
+        kind,
+      );
+    }
+  }
 });

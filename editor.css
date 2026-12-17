@@ -202,6 +202,7 @@ body:has(.plannerApp) {
   scrollbar-width: thin;
 }
 .assetTiles {
+  grid-auto-rows: max-content;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -214,6 +215,7 @@ body:has(.plannerApp) {
   padding: 8px 2px;
 }
 .assetIcon {
+  flex-shrink: 0;
   display: block;
   width: 100%;
   height: clamp(56px, 7vh, 82px);

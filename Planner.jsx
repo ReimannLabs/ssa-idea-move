@@ -1,6 +1,6 @@
 import { placement } from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
-import { catalog, parts } from "./furniture.js";
+import { dimensions, parts } from "./furniture.js";
 const base = "/api/admin/designs";
 async function request(path = base, body) {
   const res = await fetch(
@@ -223,7 +223,7 @@ export function usePlan(shared) {
 export function Symbols({ state, data, readOnly }) {
   const drag = useRef();
   return state.plan.objects.map((o, i) => {
-    const [name, w, d] = catalog[o.kind];
+    const [name, w, d] = dimensions(o);
     return (
       <g
         key={i}
@@ -283,7 +283,7 @@ export function Symbols({ state, data, readOnly }) {
               strokeWidth=".08"
             />
           ))}
-        {o.kind === "cube" && (
+        {(o.kind === "cube" || o.kind === "island") && (
           <circle r=".55" fill="#ffbc36" stroke="#573501" strokeWidth=".15" />
         )}
         {state.selected === i && (

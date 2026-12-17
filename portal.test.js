@@ -491,6 +491,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   ).json();
   assert.equal((await fetch(base + "/api/designs/" + second.id)).status, 404);
   assert.equal((await (await fetch(base + "/api/designs")).json()).length, 1);
+  // Software WebGL may still be initializing while the editor controls appear.
+  page.setDefaultTimeout(15000);
   await page.goto(base + "/admin#new-space");
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
@@ -539,6 +541,27 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByText(/v1 · Saved/).waitFor();
   assert.equal(await page.locator(".movable").count(), 1);
   await click("Back to projects");
+  const workshop = [
+    { kind: "bench", width: 9, gear: ["x1c", "laser"], offset: 1 },
+    { kind: "peg", width: 6, color: "#ffffff" },
+    { kind: "counter", width: 8 },
+  ].map((o) => ({ ...proposal.objects[0], ...o }));
+  const workshopSave = await (
+    await post("designs", { ...proposal, objects: workshop })
+  ).json();
+  const restored = await (
+    await page.request.get(base + "/api/admin/designs/" + workshopSave.id)
+  ).json();
+  assert.deepEqual(restored.objects, workshop);
+  assert.equal(
+    (
+      await post("designs", {
+        ...proposal,
+        objects: [{ ...workshop[0], width: 3 }],
+      })
+    ).status(),
+    400,
+  );
   await post("designs/" + first.id, { published: false });
   assert.equal((await fetch(endpoint)).status, 404);
   assert.equal((await fetch(base + "/api/admin/usage")).status, 401);

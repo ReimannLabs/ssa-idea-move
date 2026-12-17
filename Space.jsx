@@ -275,6 +275,7 @@ export function Space({ shared, onClose }) {
         </form>
       </div>
     );
+  const inventory = shared?.objects.flatMap((o) => [o.kind, ...(o.gear || [])]);
   const scene = data && (
     <div className="scene">
       {mode === "3D" ? (
@@ -378,11 +379,11 @@ export function Space({ shared, onClose }) {
 
       {shared && (
         <p>
-          {shared.objects.length} items ·{" "}
+          {inventory.length} items ·{" "}
           {Object.entries(catalog)
             .map(([key, [name]]) => [
               name,
-              shared.objects.filter((o) => o.kind === key).length,
+              inventory.filter((k) => k === key).length,
             ])
             .filter(([, n]) => n)
             .map(([name, n]) => name + " × " + n)

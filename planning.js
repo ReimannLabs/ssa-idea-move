@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
-import { catalog } from "./furniture.js";
+import { catalog, validOptions } from "./furniture.js";
 
 const day = () => new Date().toISOString().slice(0, 10);
 export function usage(app, db, dir) {
@@ -168,6 +168,7 @@ export function designs(app, db, authenticated) {
           o &&
           typeof o.kind === "string" &&
           Object.hasOwn(catalog, o.kind) &&
+          validOptions(o) &&
           [o.x, o.z, o.angle].every(
             (v) => Number.isFinite(v) && Math.abs(v) <= 360,
           ) &&
@@ -196,13 +197,18 @@ export function designs(app, db, authenticated) {
       created,
       JSON.stringify({
         colors,
-        objects: objects.map(({ kind, x, z, angle, color }) => ({
-          kind,
-          x,
-          z,
-          angle,
-          color,
-        })),
+        objects: objects.map(
+          ({ kind, x, z, angle, color, width, gear, offset }) => ({
+            width,
+            gear,
+            offset,
+            kind,
+            x,
+            z,
+            angle,
+            color,
+          }),
+        ),
       }),
     );
     res.json({

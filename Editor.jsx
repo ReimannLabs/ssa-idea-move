@@ -1,9 +1,112 @@
 import React, { useState, useEffect } from "react";
 import { Assets, assetName, size } from "./Assets.jsx";
 import { SnapTools } from "./Planner.jsx";
-import { catalog } from "./furniture.js";
+import {
+  catalog,
+  dimensions,
+  spans,
+  machine,
+  surface,
+  usedWidth,
+  validOptions,
+} from "./furniture.js";
 import { placement } from "./placement.js";
 import { Fa } from "./Icons.jsx";
+
+function Options({ item, patch }) {
+  const { kind, gear = [] } = item;
+  const range = spans[kind],
+    width = dimensions(item)[1],
+    used = usedWidth(gear);
+  const limit = Math.floor((width - used) * 20) / 40;
+  return (
+    <>
+      {range && (
+        <label>
+          Width · {width} ft
+          <input
+            type="range"
+            aria-label="Width in feet"
+            min={Math.max(range[0], Math.ceil(used))}
+            max={range[1]}
+            value={width}
+            step="1"
+            onChange={(e) => {
+              const width = +e.target.value,
+                space = (width - used) / 2;
+              patch(
+                {
+                  width,
+                  ...(gear.length
+                    ? {
+                        offset: Math.min(
+                          space,
+                          Math.max(-space, item.offset || 0),
+                        ),
+                      }
+                    : {}),
+                },
+                "width",
+              );
+            }}
+          />
+        </label>
+      )}
+      {surface[kind] && (
+        <>
+          <strong>Equipment</strong>
+          {gear.map((k, i) => (
+            <div className="toolRow" key={i}>
+              <span>{assetName(k)}</span>
+              <Tool
+                title={"Remove " + assetName(k)}
+                icon="xmark"
+                onClick={() =>
+                  patch({ gear: gear.filter((_, j) => j !== i), offset: 0 })
+                }
+              />
+            </div>
+          ))}
+          {gear.length > 0 && limit > 0 && (
+            <label>
+              Position on surface
+              <input
+                type="range"
+                min={-limit}
+                max={limit}
+                step=".025"
+                value={item.offset || 0}
+                onChange={(e) => patch({ offset: +e.target.value }, "offset")}
+              />
+            </label>
+          )}
+          <select
+            aria-label="Add equipment"
+            value=""
+            onChange={(e) =>
+              patch({ gear: [...gear, e.target.value], offset: 0 })
+            }
+          >
+            <option value="" disabled>
+              Add equipment…
+            </option>
+            {["x1c", "laser"].map((k) => (
+              <option
+                key={k}
+                value={k}
+                disabled={
+                  !validOptions({ ...item, gear: [...gear, k], offset: 0 })
+                }
+              >
+                {assetName(k)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+    </>
+  );
+}
 
 function Tool({ icon, title, ...props }) {
   return (
@@ -96,14 +199,29 @@ export function Editor({
   const key = walls.some((w) => w.key === edge) ? edge : room[0];
   const o = objects[selected];
   function add(kind) {
+    const equipment = machine(kind) ? kind : null;
+    if (equipment && surface[o?.kind]) {
+      const gear = [...(o.gear || []), equipment];
+      if (!validOptions({ ...o, gear, offset: 0 }))
+        return alert("This surface is full. Extend it or choose a larger one.");
+      update(selected, { gear, offset: 0 });
+      setPanel("");
+      return;
+    }
+    if (equipment) kind = "bench";
     const [x, z] = room[2];
     let item = { kind, x, z, angle: 0, color: catalog[kind][3] };
-    if (kind === "wall") {
+    if (equipment) item.gear = [equipment];
+    if (["wall", "counter", "peg", "pair"].includes(kind)) {
+      const min = spans[kind]?.[0] ?? catalog[kind][1];
       const s =
-        walls.find((w) => w.key === key && w.l >= 5) ||
-        walls.find((w) => w.l >= 5);
+        walls.find((w) => w.key === key && w.l >= min) ||
+        [...walls].sort((a, b) => b.l - a.l).find((w) => w.l >= min);
       if (!s)
-        return alert("Select a room with at least five feet of solid wall.");
+        return alert(
+          "Select a room with at least " + min + " ft of solid wall.",
+        );
+      if (s.l < catalog[kind][1]) item.width = Math.floor(s.l);
       const midpoint = {
         x: s.x + (s.u * s.l) / 2 - s.v * 0.5,
         z: s.z + (s.v * s.l) / 2 + s.u * 0.5,
@@ -343,7 +461,13 @@ export function Editor({
           {o ? (
             <>
               <strong>{assetName(o.kind)}</strong>
-              <small>{size(o.kind)}</small>
+              <small>{size(o.kind, o.width)}</small>
+              <Options
+                item={o}
+                patch={(patch, group) =>
+                  update(selected, patch, group ? group + selected : undefined)
+                }
+              />
               <div className="coords">
                 {["x", "z", "angle"].map((k) => (
                   <label key={k}>
@@ -375,20 +499,36 @@ export function Editor({
                   </label>
                 ))}
               </div>
-              <label>
-                Finish
-                <input
-                  type="color"
-                  value={o.color}
-                  onChange={(e) =>
-                    update(
-                      selected,
-                      { color: e.target.value },
-                      "finish" + selected,
-                    )
-                  }
-                />
-              </label>
+              {o.kind === "peg" ? (
+                <label>
+                  Finish
+                  <select
+                    aria-label="Finish"
+                    value={o.color}
+                    onChange={(e) =>
+                      update(selected, { color: e.target.value })
+                    }
+                  >
+                    <option value="#232627">Black</option>
+                    <option value="#ffffff">White</option>
+                  </select>
+                </label>
+              ) : (
+                <label>
+                  Finish
+                  <input
+                    type="color"
+                    value={o.color}
+                    onChange={(e) =>
+                      update(
+                        selected,
+                        { color: e.target.value },
+                        "finish" + selected,
+                      )
+                    }
+                  />
+                </label>
+              )}
               <div className="toolRow">
                 <button onClick={() => rotate()}>
                   <Fa name="rotate-right" />

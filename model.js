@@ -291,7 +291,13 @@ export function mount(host, data, fallback, editor) {
       for (const group of furniture.splice(objects.length)) discard(group);
       objects.forEach((o, i) => {
         let group = furniture[i];
-        const key = o.kind + o.color;
+        const key = JSON.stringify([
+          o.kind,
+          o.color,
+          o.width,
+          o.gear,
+          o.offset,
+        ]);
         if (!group || group.name !== key) {
           if (group) discard(group);
           group = new T.Group();

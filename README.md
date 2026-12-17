@@ -66,7 +66,11 @@ Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights pers
 
 ## New space · Planner revamp
 
-In **New space**, select a room and change a single wall or all its walls. Add furniture and position it in either view, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
+In **New space**, select a room and change a single wall or all its walls. Add furniture and position it in either view, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per center pair or four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
+
+Choose a bench, wall counter or pegboard and adjust **Width** in Properties. Bench posts repeat every six feet or less. The advisor desk is 8 × 8 ft with a 5½ ft rear partition and 3½ ft left partition.
+
+Select a workbench, team table, student desk or counter before adding the X1C or Glowforge. With no compatible surface selected, the planner adds a new bench. Equipment moves with its surface. Use **Position on surface** to slide the group and the × beside each machine to remove it. Models approximate equipment footprints. Verify exact dimensions, ventilation, safety clearances and utility requirements separately.
 
 The editor opens your most recent save. **Assets** previews each item after a two-second hover, then immediately for subsequent items. Pick a room along the bottom before adding objects. Use the right panel for properties and placement. The keyboard button lists shortcuts including R to rotate, arrows to move, Delete to remove and Ctrl or Cmd with Z to undo.
 
