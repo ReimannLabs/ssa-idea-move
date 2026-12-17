@@ -1,6 +1,6 @@
 # DCE Idea School Move Hub
 
-A single-coordinator portal for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. The two introductory articles and school facts live in src.jsx. Review those before launch. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
+A single-coordinator portal for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. Only updates published in the coordinator workspace appear on the site. School facts live in src.jsx. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
 
 ## Local development
 

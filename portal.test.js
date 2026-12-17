@@ -69,6 +69,15 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await home.getByLabel("Play slideshow").waitFor();
   await home.clock.fastForward(6100);
   assert.equal(await current(), "/hero/1.jpg");
+  for (const path of ["/", "/updates"]) {
+    await home.goto(base + path);
+    await home.getByText("No updates yet.").waitFor();
+    assert.equal(await home.locator(".card").count(), 0);
+  }
+  for (const slug of ["space", "planning"]) {
+    await home.goto(base + "/updates/" + slug);
+    await home.getByText("Page unavailable").waitFor();
+  }
   await home.close();
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
@@ -177,6 +186,18 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     403,
   );
   assert.equal((await (await fetch(base + "/api/public")).json()).length, 1);
+  await click("Updates");
+  await click("New update");
+  await fill("title", "Room plans");
+  await fill("text", "Meeting notes");
+  await page.locator("[name=published]").check();
+  await click("Save");
+  await page.getByText("View published page").waitFor();
+  for (const path of ["/", "/updates"]) {
+    await student.goto(base + path);
+    await student.getByText("Room plans").waitFor();
+    assert.equal(await student.locator(".card").count(), 1);
+  }
   await click("Sign out");
   await page.getByText("Coordinator sign in").waitFor();
 });

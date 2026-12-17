@@ -21,7 +21,6 @@ import {
   GraduationCap,
   MapPin,
   ClipboardList,
-  Boxes,
   ChevronRight,
   Newspaper,
   Plus,
@@ -48,20 +47,6 @@ async function api(path, body, method) {
   if (!r.ok) throw Error(data.error || "Request failed");
   return data;
 }
-const background = [
-  {
-    id: "space",
-    tag: "The move",
-    title: "Where DCE Idea School is moving",
-    text: "Next school year, our school will share a building with a district high school. We'll have five classrooms of our own.\n\nThe district is closing our current building to cut costs. The new space is smaller, with room for three advisors. We're planning how about 56 students can work on projects there.",
-  },
-  {
-    id: "planning",
-    tag: "Student input",
-    title: "What should we bring with us?",
-    text: "The five classrooms will be empty when we move in. Think about the last project you worked on. What did you use every day? Where did you leave your work overnight?\n\nTell us what you need. We'll bring your ideas to our meetings with advisors and district leaders.",
-  },
-];
 const feedback = {
   id: "feedback",
   title: "Feedback on the move",
@@ -115,13 +100,7 @@ function Header({ path }) {
 }
 function Cards({ items, form = false }) {
   return items.map((i) => {
-    const Icon = form
-      ? ClipboardList
-      : i.id === "space"
-        ? Boxes
-        : i.id === "planning"
-          ? MessageSquarePlus
-          : Newspaper;
+    const Icon = form ? ClipboardList : Newspaper;
     return (
       <a
         className="card"
@@ -137,14 +116,13 @@ function Cards({ items, form = false }) {
         </span>
         <div>
           <small>
-            {i.tag ||
-              (i.id === "feedback"
-                ? "Always open"
-                : form
-                  ? i.questions.length +
-                    " question" +
-                    (i.questions.length === 1 ? "" : "s")
-                  : "Update")}
+            {i.id === "feedback"
+              ? "Always open"
+              : form
+                ? i.questions.length +
+                  " question" +
+                  (i.questions.length === 1 ? "" : "s")
+                : "Update"}
           </small>
           {i.created && <time>{date(i.created)}</time>}
           <h3>{i.title}</h3>
@@ -510,10 +488,8 @@ function Public() {
       .then(set)
       .catch((e) => warn(e.message));
   }, []);
-  const updates = [
-    ...(data || []).filter((i) => i.kind === "update"),
-    ...background,
-  ];
+  const updates = data?.filter((i) => i.kind === "update") ?? [];
+  const emptyUpdates = data && !updates.length ? <p>No updates yet.</p> : null;
   const surveys = [...(data || []).filter((i) => i.kind === "form"), feedback];
   const item = (path.startsWith("/updates/") ? updates : surveys).find(
     (i) => i.id === path.split("/").pop(),
@@ -550,10 +526,13 @@ function Public() {
               <section>
                 <div className="row spread">
                   <h2>Latest updates</h2>
-                  <a href="/updates">
-                    View all <ArrowRight />
-                  </a>
+                  {updates.length > 0 && (
+                    <a href="/updates">
+                      View all <ArrowRight />
+                    </a>
+                  )}
                 </div>
+                {emptyUpdates}
                 <Cards items={updates.slice(0, 3)} />
               </section>
               <Facts />
@@ -580,6 +559,7 @@ function Public() {
             {path === "/updates" ? (
               <>
                 <h1>Move updates</h1>
+                {emptyUpdates}
                 <Cards items={updates} />
               </>
             ) : path === "/surveys" ? (
