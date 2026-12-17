@@ -165,14 +165,15 @@ function Plan({ data, active, select, state, readOnly }) {
 }
 import { Editor } from "./Editor.jsx";
 export function Space({ shared, onClose }) {
-  const state = usePlan(shared);
   const latest = useRef();
-  latest.current = state;
+
   const [data, set] = useState(),
     [mode, show] = useState("3D"),
     [active, select] = useState(""),
     [notice, warn] = useState(""),
     [ready, loaded] = useState(false);
+  const state = usePlan(shared, data, active);
+  latest.current = state;
   latest.current.active = active;
   const frame = useRef(),
     viewer = useRef();

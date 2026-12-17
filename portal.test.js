@@ -541,10 +541,33 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByText(/v1 · Saved/).waitFor();
   assert.equal(await page.locator(".movable").count(), 1);
   await click("Back to projects");
+  const tvUpload = await (
+    await page.request.post(base + "/api/admin/media", {
+      headers: { "X-Move": "1" },
+      multipart: {
+        file: {
+          name: "screen.jpg",
+          mimeType: "image/jpeg",
+          buffer: readFileSync("public/hero/1.jpg"),
+        },
+      },
+    })
+  ).json();
+  assert.ok(tvUpload.id);
+  const screenUrl = base + "/api/media/" + tvUpload.id;
   const workshop = [
     { kind: "bench", width: 9, gear: ["x1c", "laser"], offset: 1 },
     { kind: "peg", width: 6, color: "#ffffff" },
     { kind: "counter", width: 8 },
+    { kind: "wall", screen: tvUpload.id, diagonal: 80 },
+    {
+      kind: "island",
+      count: 4,
+      desks: [
+        ["macbook", "divider"],
+        ["mini", "book"],
+      ],
+    },
   ].map((o) => ({ ...proposal.objects[0], ...o }));
   const workshopSave = await (
     await post("designs", { ...proposal, objects: workshop })
@@ -553,6 +576,11 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await page.request.get(base + "/api/admin/designs/" + workshopSave.id)
   ).json();
   assert.deepEqual(restored.objects, workshop);
+  assert.equal((await fetch(screenUrl)).status, 404);
+  await post("designs/" + workshopSave.id, { published: true });
+  assert.equal((await fetch(screenUrl)).status, 200);
+  await post("designs/" + workshopSave.id, { published: false });
+  assert.equal((await fetch(screenUrl)).status, 404);
   assert.equal(
     (
       await post("designs", {

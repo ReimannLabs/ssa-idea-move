@@ -1,7 +1,13 @@
-import { catalog, parts, validOptions } from "./furniture.js";
+import {
+  dimensions,
+  screens,
+  catalog,
+  parts,
+  validOptions,
+} from "./furniture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { placement } from "./placement.js";
+import { fitCounter, placement } from "./placement.js";
 const room = {
   width: 25,
   depth: 20,
@@ -80,5 +86,44 @@ test("all asset models have finite, positive dimensions and stay within nominal 
         kind,
       );
     }
+  }
+});
+
+test("wall fixtures stay attached from the hallway even during free drag", () => {
+  for (const kind of ["wall", "counter", "peg"]) {
+    const item = { kind, x: 5, z: -2 };
+    const pos = placement(item, item, room, { grid: 0, walls: false }, true);
+    assert.equal(pos.x, 5);
+    assert.equal(pos.z, 0.36 + catalog[kind][2] / 2);
+    assert.equal(pos.angle, 0);
+  }
+  const fit = fitCounter({ kind: "counter", x: 24, z: 7 }, room);
+  assert.equal(fit.width, 19.28);
+  assert.equal(fit.angle, 90);
+  assert.equal(fit.z, 10);
+  assert.equal(fit.x, 23.64);
+});
+test("connected rows, 80-inch TV and furniture dimensions", () => {
+  const row = { kind: "island", count: 4, desks: [[], ["book", "divider"]] };
+  assert.ok(validOptions(row));
+  assert.equal(dimensions(row)[1], 20);
+  assert.equal(parts(row).filter((p) => p.h === 4.6).length, 4);
+  const { w, h } = screens({ kind: "wall", diagonal: 80 });
+  assert.ok(Math.abs(Math.hypot(w, h) * 12 - 80) < 1e-6);
+  assert.ok(!validOptions({ kind: "wall", diagonal: 81 }));
+  for (const [kind, width, depth, height] of [
+    ["round", 60, 60, 30],
+    ["mobile", 72, 30, 29.5],
+    ["low", 36, 36, 16],
+    ["blue", 55, 30, 30],
+    ["armchair", 31, 31, 30],
+  ]) {
+    const [, a, b] = dimensions({ kind });
+    assert.equal(a * 12, width);
+    assert.equal(b * 12, depth);
+    assert.equal(
+      Math.round(Math.max(...parts({ kind }).map((p) => p.y + p.h)) * 120) / 10,
+      height,
+    );
   }
 });

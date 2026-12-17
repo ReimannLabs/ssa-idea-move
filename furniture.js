@@ -1,5 +1,10 @@
 // Labels, width and depth in feet, finish.
 export const catalog = {
+  round: ["Round table · 5 ft", 5, 5, "#d5af7a"],
+  mobile: ["Grey rolling table", 6, 2.5, "#939ca1"],
+  blue: ["Blue sofa", 55 / 12, 2.5, "#306298"],
+  armchair: ["White lounge chair", 31 / 12, 31 / 12, "#f6f5ee"],
+  low: ["Grey coffee table", 3, 3, "#80898e"],
   bench: ["Workbench", 6, 3, "#cd9555"],
   x1c: ["Bambu Lab X1 Carbon (X1C) 3D printer", 1.28, 1.28, "#bec8cb"],
   laser: ["Glowforge Plus HD laser engraver", 3.17, 1.73, "#e6e8e7"],
@@ -25,10 +30,156 @@ export const catalog = {
   sofa: ["Lounge sofa", 6, 3, "#477c8c"],
 };
 export const spans = { bench: [3, 24], peg: [2, 16], counter: [2, 24] };
-export const surface = { bench: 3.2, meeting: 2.65, desk: 2.65, counter: 3 };
+export const surface = {
+  mobile: 29.5 / 12,
+  round: 2.5,
+  bench: 3.2,
+  meeting: 2.65,
+  desk: 2.65,
+  counter: 3,
+};
 export const machine = (k) => k === "laser" || k === "x1c";
+export const extras = {
+  macbook: "MacBook",
+  ipad: "iPad",
+  mini: "Mac mini",
+  book: "Notebook",
+  divider: "Divider pegboard",
+};
+export const paired = (k) => k === "pair" || k === "island";
+export const tv = (k) => k === "wall" || k === "rolling";
+export function screens(o) {
+  const w = dimensions(o)[1] - 0.16,
+    h = (w * 9) / 16;
+  return { w, h, y: o.kind === "wall" ? 5.45 : 4.35 };
+}
+export function desktops(o) {
+  const k = o.kind;
+  if (paired(k)) {
+    const pitch = catalog[k][1],
+      count = o.count || 1;
+    return Array.from({ length: count * 2 }, (_, i) => {
+      const s = i % 2 ? 1 : -1,
+        x = (Math.floor(i / 2) - (count - 1) / 2) * pitch;
+      return k === "pair" ? [x + s * 2.5, 2.6, -1.1, 1] : [x, 2.6, s * 1.15, s];
+    });
+  }
+  if (k === "cube")
+    return [-1, 1].flatMap((x) =>
+      [-1, 1].map((s) => [x * 2.52, 2.6, s * 1.15, s]),
+    );
+  if (k === "advisor")
+    return [
+      [0, 2.5, -2.8, 1],
+      [0, 2.5, 3, -1],
+      [-2.8, 2.5, 0.1, 1],
+    ];
+  if (k === "station") return [[0, 2.6, -1.1, 1]];
+  if (surface[k]) return [[0, surface[k], 0, 1]];
+  return [];
+}
+function validDetails(o) {
+  if (
+    o.diagonal !== undefined &&
+    (o.kind !== "wall" ||
+      !Number.isInteger(o.diagonal) ||
+      o.diagonal < 24 ||
+      o.diagonal > 80)
+  )
+    return false;
+  if (
+    o.screen !== undefined &&
+    (!tv(o.kind) ||
+      typeof o.screen !== "string" ||
+      (o.screen && !/^[a-f0-9-]{36}$/.test(o.screen)))
+  )
+    return false;
+  if (
+    o.count !== undefined &&
+    (!paired(o.kind) ||
+      !Number.isInteger(o.count) ||
+      o.count < 1 ||
+      o.count > 8)
+  )
+    return false;
+  if (
+    o.desks !== undefined &&
+    (!Array.isArray(o.desks) ||
+      o.desks.length > desktops(o).length ||
+      !o.desks.every(
+        (list) =>
+          Array.isArray(list) &&
+          list.length <= 5 &&
+          new Set(list).size === list.length &&
+          list.every(
+            (k) =>
+              typeof k === "string" &&
+              Object.hasOwn(extras, k) &&
+              (k !== "divider" || paired(o.kind) || o.kind === "cube"),
+          ),
+      ))
+  )
+    return false;
+  return true;
+}
+function furnishDesks(o, box) {
+  const tops = desktops(o);
+  o.desks?.forEach((devices, i) => {
+    const [x, y, z, s] = tops[i];
+    const put = (c, u, h, v, a, b, t) => {
+      if (o.kind === "advisor" && i === 2)
+        return box(c, x + v, y + h, z - u, b, a, t);
+      const scale = Math.min(1, dimensions(o)[1] / 3.1);
+      box(c, x + s * u * scale, y + h, z + s * v, a * scale, b, t);
+    };
+    for (const k of devices) {
+      if (k === "macbook") {
+        put("#b6bfc4", -0.9, 0, 0, 1.12, 0.76, 0.05);
+        put("#26343f", -0.9, 0.05, -0.36, 1.12, 0.05, 0.72);
+        put("#699cbf", -0.9, 0.09, -0.328, 1.04, 0.02, 0.63);
+        put("#5a636a", -0.9, 0.05, -0.08, 0.94, 0.39, 0.012);
+      } else if (k === "ipad") {
+        put("#26343f", 0.18, 0, 0.15, 0.61, 0.85, 0.04);
+        put("#86bdd1", 0.18, 0.04, 0.15, 0.54, 0.78, 0.012);
+      } else if (k === "mini") {
+        put("#b1bcc2", 1.15, 0, -0.54, 0.5, 0.5, 0.17);
+        put("#364348", 1.15, 0.04, -0.28, 0.29, 0.025, 0.045);
+      } else if (k === "book") {
+        put("#b77539", 1.15, 0, 0.32, 0.68, 0.92, 0.09);
+        put("#fffbee", 1.19, 0.09, 0.32, 0.59, 0.87, 0.01);
+      } else {
+        const side = o.kind === "pair",
+          u = side ? (i % 2 ? -2.35 : 2.35) : 0;
+        put(
+          "#273538",
+          u,
+          0.08,
+          side ? 0 : -0.98,
+          side ? 0.12 : 3.8,
+          side ? 1.9 : 0.12,
+          1.5,
+        );
+        for (let j = -3; j <= 3; j++)
+          for (let l = 0; l < 3; l++)
+            put(
+              "#a1aeaf",
+              side ? u - Math.sign(u) * 0.07 : j * 0.49,
+              0.35 + l * 0.45,
+              side ? j * 0.25 : -0.91,
+              0.04,
+              0.04,
+              0.06,
+            );
+      }
+    }
+  });
+}
+
 export function dimensions(o) {
   const [label, w, d] = catalog[o.kind];
+  if (paired(o.kind)) return [label, w * (o.count || 1), d];
+  if (o.kind === "wall" && o.diagonal)
+    return [label, (o.diagonal * 16) / Math.hypot(16, 9) / 12 + 0.16, d];
   return [label, o.width ?? w, d];
 }
 export function usedWidth(gear) {
@@ -38,13 +189,16 @@ export function usedWidth(gear) {
   );
 }
 export function validOptions(o) {
+  if (!validDetails(o)) return false;
   const range = spans[o.kind];
   if (
     o.width !== undefined &&
     (!range ||
-      !Number.isInteger(o.width) ||
+      !(o.kind === "counter"
+        ? Number.isFinite(o.width)
+        : Number.isInteger(o.width)) ||
       o.width < range[0] ||
-      o.width > range[1])
+      o.width > (o.kind === "counter" ? 360 : range[1]))
   )
     return false;
   if (machine(o.kind)) return false;
@@ -87,7 +241,47 @@ export function parts(o) {
           height,
         );
   }
-  if (kind === "x1c") {
+  if (paired(kind) && o.count > 1) {
+    const pitch = catalog[kind][1];
+    for (let j = 0; j < o.count; j++) {
+      const shift = (j - (o.count - 1) / 2) * pitch;
+      for (const p of parts({ kind, color }))
+        pieces.push({ ...p, x: p.x + shift });
+      if (kind === "pair" && j)
+        box(color, shift - pitch / 2, 0, 0, 0.16, d, 4.4);
+    }
+  } else if (kind === "round" || kind === "low") {
+    const height = kind === "round" ? 2.5 : 16 / 12;
+    const disc = (c, y, diam, h) =>
+      pieces.push({ c, x: 0, y, z: 0, a: diam, b: diam, h, round: true });
+    disc(color, height - 0.14, w, 0.14);
+    disc(metal, 0, w * 0.52, 0.1);
+    disc(metal, 0.1, 0.34, height - 0.24);
+  } else if (kind === "mobile") {
+    const height = 29.5 / 12;
+    box(color, 0, height - 0.14, 0, w, d, 0.14);
+    for (const x of [-2.6, 2.6]) {
+      box(metal, x, 0.29, 0, 0.15, 2.25, 0.13);
+      box(metal, x, 0.42, 0, 0.19, 0.28, height - 0.56);
+      for (const z of [-1, 1]) box("#20272c", x, 0, z, 0.22, 0.29, 0.29);
+    }
+  } else if (kind === "blue" || kind === "armchair") {
+    box(color, 0, 0.18, 0, w, d, 1);
+    box(color, 0, 1.18, -d / 2 + 0.26, w, 0.52, 1.32);
+    for (const side of [-1, 1])
+      box(color, side * (w / 2 - 0.18), 1.18, 0.26, 0.36, d - 0.52, 0.78);
+    const n = kind === "blue" ? 2 : 1;
+    for (let i = 0; i < n; i++)
+      box(
+        color,
+        ((i - (n - 1) / 2) * (w - 0.72)) / n,
+        1.18,
+        0.26,
+        (w - 0.72) / n - 0.035,
+        d - 0.54,
+        0.25,
+      );
+  } else if (kind === "x1c") {
     box(color, 0, 0, 0, w, d, 1.5);
     box(metal, 0, 0.08, 0.64, 1.16, 0.02, 1.28);
     box("#56828c", 0, 0.18, 0.655, 0.98, 0.01, 1.04);
@@ -193,17 +387,33 @@ export function parts(o) {
           box("#1e292f", x, 0, z, 0.2, 0.24, 0.28);
       }
     }
-    const h = kind === "wall" ? 4 : 2.9;
+    if (tv(kind)) {
+      const screen = screens(o);
+      box(
+        color,
+        0,
+        screen.y - screen.h / 2 - 0.08,
+        0,
+        w,
+        0.27,
+        screen.h + 0.16,
+      );
+      box(
+        "#14202b",
+        0,
+        screen.y - screen.h / 2,
+        0.15,
+        screen.w,
+        0.06,
+        screen.h,
+      );
+      if (kind === "wall")
+        box(metal, 0, screen.y - 0.3, -0.18, w * 0.4, 0.09, 0.6);
+      return pieces;
+    }
+    const h = 2.9;
     box(color, 0, h, 0, w, 0.27, 2.9);
-    box(
-      kind === "board" ? light : "#14202b",
-      0,
-      h + 0.12,
-      0.15,
-      w - 0.24,
-      0.06,
-      2.66,
-    );
+    box(light, 0, h + 0.12, 0.15, w - 0.24, 0.06, 2.66);
   } else if (kind === "cube") {
     box(color, 0, 0, 0, w, 0.18, 4.4);
     box(color, 0, 0, 0, 0.18, d, 4.4);
@@ -250,6 +460,7 @@ export function parts(o) {
       box(color, 0, h + 2.5, 0, 2, 2, 0.12);
     }
   }
+  furnishDesks(o, box);
   if (o.gear?.length) {
     let left = (o.offset || 0) - usedWidth(o.gear) / 2;
     for (const k of o.gear) {

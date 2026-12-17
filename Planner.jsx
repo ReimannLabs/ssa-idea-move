@@ -1,4 +1,4 @@
-import { placement } from "./placement.js";
+import { placement, mounted, mountPoint } from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
 import { dimensions, parts } from "./furniture.js";
 const base = "/api/admin/designs";
@@ -20,7 +20,7 @@ async function request(path = base, body) {
   return res.json();
 }
 const empty = { name: "Untitled design", objects: [], colors: {} };
-export function usePlan(shared) {
+export function usePlan(shared, data, active) {
   const [grid, setGrid] = useState(shared ? 0 : 1),
     [walls, setWalls] = useState(!shared);
   const [plan, set] = useState(shared || empty),
@@ -33,10 +33,28 @@ export function usePlan(shared) {
   const history = useRef({ past: [], future: [] }),
     lock = useRef(false),
     live = useRef(plan);
+  const layout = useRef();
+  layout.current = data;
   function replace(next) {
+    if (layout.current && next.objects !== live.current.objects)
+      next = attach(next);
+
     live.current = next;
     set(next);
   }
+  function attach(p) {
+    return {
+      ...p,
+      objects: p.objects.map((o) =>
+        mounted(o.kind)
+          ? { ...o, ...mountPoint(o, o, layout.current)?.pos }
+          : o,
+      ),
+    };
+  }
+  useEffect(() => {
+    if (data) replace(attach(live.current));
+  }, [data]);
   function load(p) {
     history.current = { past: [], future: [] };
     replace(p);
@@ -174,7 +192,7 @@ export function usePlan(shared) {
       dirty ||
       (!plan.published &&
         !confirm(
-          "Publish this version, including the school floor plan and dimensions, for everyone to view? Confirm school approval first.",
+          "Publish this version, including TV images, the school floor plan and dimensions, for everyone to view? Confirm school approval first.",
         ))
     )
       return;
@@ -215,6 +233,11 @@ export function usePlan(shared) {
     endDrag,
     move(i, point, data, free) {
       const o = live.current.objects[i];
+      if (o && mounted(o.kind)) {
+        const hit = mountPoint(o, point, data, free ? 0 : grid, active);
+        if (hit) update(i, hit.pos, "drag" + i);
+        return;
+      }
       if (o)
         update(i, placement(o, point, data, { grid, walls }, free), "drag" + i);
     },
@@ -271,21 +294,41 @@ export function Symbols({ state, data, readOnly }) {
         <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="transparent" />
         {parts(o)
           .sort((a, b) => a.y - b.y)
-          .map(({ x, z, c, a, b }, k) => (
-            <rect
-              key={k}
-              x={x - a / 2}
-              y={z - b / 2}
-              width={a}
-              height={b}
-              fill={c}
-              stroke="#253c36"
-              strokeWidth=".08"
+          .map(({ x, z, c, a, b, round }, k) =>
+            round ? (
+              <circle
+                key={k}
+                cx={x}
+                cy={z}
+                r={a / 2}
+                fill={c}
+                stroke="#253c36"
+                strokeWidth=".05"
+              />
+            ) : (
+              <rect
+                key={k}
+                x={x - a / 2}
+                y={z - b / 2}
+                width={a}
+                height={b}
+                fill={c}
+                stroke="#253c36"
+                strokeWidth=".08"
+              />
+            ),
+          )}
+        {(o.kind === "cube" || o.kind === "island") &&
+          Array.from({ length: o.count || 1 }, (_, j) => (
+            <circle
+              key={j}
+              cx={(j - ((o.count || 1) - 1) / 2) * 5}
+              r=".39"
+              fill="#ffbc36"
+              stroke="#573501"
+              strokeWidth=".09"
             />
           ))}
-        {(o.kind === "cube" || o.kind === "island") && (
-          <circle r=".55" fill="#ffbc36" stroke="#573501" strokeWidth=".15" />
-        )}
         {state.selected === i && (
           <rect
             x={-w / 2 - 0.2}

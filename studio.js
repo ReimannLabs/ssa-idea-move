@@ -132,7 +132,15 @@ export function installStudio(app, db, authenticated, list) {
         i.questions?.some((q) => q.image === id || q.heading === id) ||
         i.blocks?.some((k) => k.image === id),
     );
-    if (!shared) return res.sendStatus(404);
+    if (
+      !shared &&
+      !db
+        .prepare(
+          "SELECT 1 FROM designs d, json_each(d.body, '$.objects') o WHERE d.published=1 AND json_extract(o.value,'$.screen')=? LIMIT 1",
+        )
+        .get(id)
+    )
+      return res.sendStatus(404);
     send(id, res);
   });
   function send(id, res) {

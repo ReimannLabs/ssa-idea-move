@@ -10,10 +10,19 @@ import {
   usedWidth,
   validOptions,
 } from "./furniture.js";
-import { placement } from "./placement.js";
+import { Picture } from "./Studio.jsx";
+import { tv, paired, desktops, extras } from "./furniture.js";
+import { placement, mounted, mountPoint, fitCounter } from "./placement.js";
 import { Fa } from "./Icons.jsx";
 
-function Options({ item, patch }) {
+function Options({ item, patch, data }) {
+  const [desk, choose] = useState(0);
+  const tops = desktops(item),
+    slot = Math.min(desk, tops.length - 1),
+    devices = item.desks?.[slot] || [];
+  const wall = mounted(item.kind)
+    ? mountPoint(item, item, data)?.segment
+    : null;
   const { kind, gear = [] } = item;
   const range = spans[kind],
     width = dimensions(item)[1],
@@ -21,14 +30,147 @@ function Options({ item, patch }) {
   const limit = Math.floor((width - used) * 20) / 40;
   return (
     <>
+      {mounted(kind) && (
+        <label>
+          Mounted wall
+          <select
+            value={wall?.key || ""}
+            onChange={(e) => {
+              const segment = data.segments.find(
+                (s) => s.key === e.target.value,
+              );
+              patch(
+                mountPoint(
+                  item,
+                  {
+                    x: segment.x + (segment.u * segment.l) / 2,
+                    z: segment.z + (segment.v * segment.l) / 2,
+                  },
+                  { segments: [segment] },
+                ).pos,
+              );
+            }}
+          >
+            {data.segments
+              .filter((s) => s.type === "wall" && s.l >= width - 1e-6)
+              .map((s) => (
+                <option key={s.key} value={s.key}>
+                  Room {s.room} · Wall {s.key.split("-")[1]} · {s.l.toFixed(1)}{" "}
+                  ft
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {kind === "counter" && wall && (
+        <button
+          onClick={() => {
+            const fit = fitCounter(item, data);
+            if (fit.width < used)
+              return alert("Remove equipment before fitting this wall.");
+            patch({ ...fit, ...(gear.length ? { offset: 0 } : {}) });
+          }}
+        >
+          Stretch to fit wall
+        </button>
+      )}
+      {kind === "wall" && (
+        <label>
+          TV diagonal · {item.diagonal || 63}″
+          <input
+            aria-label="TV diagonal in inches"
+            type="range"
+            min="24"
+            max="80"
+            value={item.diagonal || 63}
+            onChange={(e) => patch({ diagonal: +e.target.value }, "size")}
+          />
+        </label>
+      )}
+      {tv(kind) && (
+        <Picture
+          title="TV image"
+          value={item.screen}
+          onChange={(screen) => patch({ screen })}
+        />
+      )}
+      {paired(kind) && (
+        <label>
+          Connected pairs
+          <select
+            value={item.count || 1}
+            onChange={(e) => {
+              const count = +e.target.value;
+              if (
+                item.desks?.slice(count * 2).some((d) => d.length) &&
+                !confirm("Remove accessories on the desks being removed?")
+              )
+                return;
+              patch({ count, desks: item.desks?.slice(0, count * 2) });
+              choose(0);
+            }}
+          >
+            {Array.from({ length: 8 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1} · {(i + 1) * 2} desks
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {tops.length > 0 && (
+        <div className="deskExtras">
+          {tops.length > 1 ? (
+            <label>
+              Desk surface
+              <select value={slot} onChange={(e) => choose(+e.target.value)}>
+                {tops.map((_, i) => (
+                  <option key={i} value={i}>
+                    {kind === "advisor"
+                      ? ["Rear", "Front", "Return"][i]
+                      : paired(kind)
+                        ? "Pair " +
+                          (1 + Math.floor(i / 2)) +
+                          " · " +
+                          (kind === "pair"
+                            ? ["Left", "Right"]
+                            : ["Back", "Front"])[i % 2]
+                        : "Desk " + (i + 1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <b>Desk accessories</b>
+          )}
+          {Object.entries(extras)
+            .filter(([k]) => k !== "divider" || paired(kind) || kind === "cube")
+            .map(([k, label]) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  checked={devices.includes(k)}
+                  onChange={(e) => {
+                    const desks = tops.map((_, i) => item.desks?.[i] || []);
+                    desks[slot] = e.target.checked
+                      ? [...devices, k]
+                      : devices.filter((v) => v !== k);
+                    patch({ desks });
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+        </div>
+      )}
       {range && (
         <label>
-          Width · {width} ft
+          Width · {+width.toFixed(2)} ft
           <input
             type="range"
             aria-label="Width in feet"
             min={Math.max(range[0], Math.ceil(used))}
-            max={range[1]}
+            max={Math.max(range[1], Math.ceil(width))}
             value={width}
             step="1"
             onChange={(e) => {
@@ -211,9 +353,10 @@ export function Editor({
     if (equipment) kind = "bench";
     const [x, z] = room[2];
     let item = { kind, x, z, angle: 0, color: catalog[kind][3] };
+    if (kind === "wall") item.diagonal = 63;
     if (equipment) item.gear = [equipment];
     if (["wall", "counter", "peg", "pair"].includes(kind)) {
-      const min = spans[kind]?.[0] ?? catalog[kind][1];
+      const min = spans[kind]?.[0] ?? dimensions(item)[1];
       const s =
         walls.find((w) => w.key === key && w.l >= min) ||
         [...walls].sort((a, b) => b.l - a.l).find((w) => w.l >= min);
@@ -221,7 +364,7 @@ export function Editor({
         return alert(
           "Select a room with at least " + min + " ft of solid wall.",
         );
-      if (s.l < catalog[kind][1]) item.width = Math.floor(s.l);
+      if (spans[kind] && s.l < catalog[kind][1]) item.width = Math.floor(s.l);
       const midpoint = {
         x: s.x + (s.u * s.l) / 2 - s.v * 0.5,
         z: s.z + (s.v * s.l) / 2 + s.u * 0.5,
@@ -249,11 +392,20 @@ export function Editor({
     change({ objects: [...objects, item] });
     pick(objects.length);
   }
+  function applyOptions(patch, group) {
+    if (mounted(o.kind) && (patch.width || patch.diagonal)) {
+      const s = mountPoint(o, o, data)?.segment;
+      if (s && dimensions({ ...o, ...patch })[1] > s.l + 1e-6)
+        return alert("Choose a longer wall first.");
+    }
+    update(selected, patch, group ? group + selected : undefined);
+  }
   function remove() {
     change({ objects: objects.filter((_, i) => i !== selected) });
     pick(-1);
   }
   function rotate(dir = 1) {
+    if (mounted(o.kind)) return;
     update(selected, { angle: (o.angle + dir * 90) % 360 });
   }
   function duplicate() {
@@ -461,18 +613,18 @@ export function Editor({
           {o ? (
             <>
               <strong>{assetName(o.kind)}</strong>
-              <small>{size(o.kind, o.width)}</small>
+              <small>{size(o.kind, dimensions(o)[1], o)}</small>
               <Options
                 item={o}
-                patch={(patch, group) =>
-                  update(selected, patch, group ? group + selected : undefined)
-                }
+                data={data}
+                patch={(patch, group) => applyOptions(patch, group)}
               />
               <div className="coords">
                 {["x", "z", "angle"].map((k) => (
                   <label key={k}>
                     {k === "angle" ? "Angle °" : k.toUpperCase() + " (ft)"}
                     <input
+                      disabled={k === "angle" && mounted(o.kind)}
                       type="number"
                       step="any"
                       value={+o[k].toFixed(3)}
@@ -530,7 +682,7 @@ export function Editor({
                 </label>
               )}
               <div className="toolRow">
-                <button onClick={() => rotate()}>
+                <button disabled={mounted(o.kind)} onClick={() => rotate()}>
                   <Fa name="rotate-right" />
                   Rotate
                 </button>

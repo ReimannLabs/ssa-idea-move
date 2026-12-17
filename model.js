@@ -1,4 +1,4 @@
-import { parts } from "./furniture.js";
+import { parts, screens } from "./furniture.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -12,6 +12,7 @@ export function mount(host, data, fallback, editor) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
+  let closed = false;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-60, 60, 60, -60, 0.1, 500);
   const controls = new OrbitControls(camera, canvas);
@@ -237,6 +238,7 @@ export function mount(host, data, fallback, editor) {
     scene.remove(group);
     for (const m of group.children) {
       m.geometry.dispose();
+      m.material.map?.dispose();
       m.material.dispose();
     }
   }
@@ -297,6 +299,10 @@ export function mount(host, data, fallback, editor) {
           o.width,
           o.gear,
           o.offset,
+          o.diagonal,
+          o.screen,
+          o.desks,
+          o.count,
         ]);
         if (!group || group.name !== key) {
           if (group) discard(group);
@@ -304,9 +310,38 @@ export function mount(host, data, fallback, editor) {
           group.name = key;
           scene.add(group);
           furniture[i] = group;
+          if (o.screen) {
+            const { w, h, y } = screens(o);
+            const mat = new T.MeshBasicMaterial({ color: 0xffffff });
+            const screen = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+            screen.position.set(0, y, 0.182);
+            screen.userData.index = i;
+            screen.visible = false;
+            group.add(screen);
+            const texture = new T.TextureLoader().load(
+              (editor ? "/api/admin/media/" : "/api/media/") + o.screen,
+              () => {
+                if (!group.parent || closed) return;
+                texture.colorSpace = T.SRGBColorSpace;
+                const ratio = texture.image.width / texture.image.height;
+                screen.scale.set(
+                  Math.min(1, (ratio * h) / w),
+                  Math.min(1, w / h / ratio),
+                  1,
+                );
+                screen.visible = true;
+                draw();
+              },
+            );
+            mat.map = texture;
+          }
           const batches = new Map();
-          for (const { x, y, z, c, a, b, h } of parts(o)) {
-            const g = new T.BoxGeometry(a, h, b).translate(x, y + h / 2, z);
+          for (const { x, y, z, c, a, b, h, round } of parts(o)) {
+            const g = (
+              round
+                ? new T.CylinderGeometry(a / 2, a / 2, h, 48)
+                : new T.BoxGeometry(a, h, b)
+            ).translate(x, y + h / 2, z);
             if (!batches.has(c)) batches.set(c, []);
             batches.get(c).push(g);
           }
@@ -368,6 +403,8 @@ export function mount(host, data, fallback, editor) {
       draw();
     },
     dispose() {
+      closed = true;
+      for (const group of furniture) discard(group);
       stop();
       outline.geometry.dispose();
       outline.material.dispose();

@@ -198,7 +198,24 @@ export function designs(app, db, authenticated) {
       JSON.stringify({
         colors,
         objects: objects.map(
-          ({ kind, x, z, angle, color, width, gear, offset }) => ({
+          ({
+            kind,
+            x,
+            z,
+            angle,
+            color,
+            width,
+            gear,
+            offset,
+            screen,
+            diagonal,
+            count,
+            desks,
+          }) => ({
+            screen,
+            diagonal,
+            count,
+            desks,
             width,
             gear,
             offset,

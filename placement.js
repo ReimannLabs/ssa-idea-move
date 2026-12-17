@@ -11,6 +11,14 @@ export function placement(item, point, data, { grid, walls }, free = false) {
     x: clamp(round(x), 0, data.width),
     z: clamp(round(z), 0, data.depth),
   };
+  if (mounted(item.kind))
+    return (
+      mountPoint(item, point, data, free ? 0 : grid)?.pos ?? {
+        x: item.x,
+        z: item.z,
+        angle: item.angle,
+      }
+    );
   if (free || !walls) return base;
   const [, width, depth] = dimensions(item);
   let distance = 1.25,
@@ -44,4 +52,48 @@ export function placement(item, point, data, { grid, walls }, free = false) {
     };
   }
   return best || base;
+}
+
+export const mounted = (k) => ["wall", "peg", "counter"].includes(k);
+// Wall fixtures must face a classroom even when ordinary snapping is disabled.
+export function mountPoint(item, point, data, grid = 0, room) {
+  const [, width, depth] = dimensions(item);
+  let best,
+    distance = Infinity;
+  for (const s of data.segments) {
+    if (s.type !== "wall" || s.l + 1e-7 < width || (room && s.room !== room))
+      continue;
+    const edge = width / 2 + Math.min(trim, (s.l - width) / 2);
+    const t = (point.x - s.x) * s.u + (point.z - s.z) * s.v;
+    const along = clamp(
+      grid ? Math.round(t / grid) * grid : t,
+      edge,
+      s.l - edge,
+    );
+    const off = trim + depth / 2;
+    const x = s.x + s.u * along - s.v * off,
+      z = s.z + s.v * along + s.u * off;
+    const score = Math.hypot(x - point.x, z - point.z);
+    if (score >= distance) continue;
+    distance = score;
+    best = {
+      segment: s,
+      pos: { x, z, angle: (Math.atan2(s.v, s.u) * 180) / Math.PI },
+    };
+  }
+  return best;
+}
+export function fitCounter(o, data) {
+  const s = mountPoint(o, o, data)?.segment;
+  if (!s) return;
+  const width = Math.max(2, s.l - 2 * trim);
+  const next = { ...o, width };
+  return {
+    width,
+    ...mountPoint(
+      next,
+      { x: s.x + (s.u * s.l) / 2, z: s.z + (s.v * s.l) / 2 },
+      { segments: [s] },
+    ).pos,
+  };
 }

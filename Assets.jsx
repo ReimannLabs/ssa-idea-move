@@ -2,6 +2,11 @@ import React, { useState, useEffect, useRef } from "react";
 import { catalog, parts } from "./furniture.js";
 import { Fa } from "./Icons.jsx";
 const notes = {
+  round: "Five-foot round table for group work.",
+  low: "Three-foot round grey table, 16 inches high.",
+  mobile: "Grey rolling table · 72 × 30 × 29½ inches.",
+  blue: "Blue sofa · 55 × 30 × 30 inches.",
+  armchair: "White lounge chair · 31 × 31 × 30 inches.",
   bench:
     "Extend from 3 to 24 ft. Support posts repeat at intervals of up to 6 ft.",
   x1c: "Fits on a selected desk, counter, table or bench. Otherwise adds a workbench.",
@@ -31,6 +36,11 @@ const notes = {
   sofa: "Soft seating for reading, meetings and independent work.",
 };
 const names = {
+  round: "Round table",
+  low: "Grey table",
+  mobile: "Rolling table",
+  blue: "Blue sofa",
+  armchair: "White chair",
   x1c: "Bambu Lab X1C",
   laser: "Glowforge Plus HD",
   pair: "Wall pair",
@@ -58,7 +68,23 @@ const boxes = Object.fromEntries(
     parts({ kind, color: row[3] }),
   ]),
 );
-export function size(k, width) {
+export function size(k, width, o) {
+  if (o?.diagonal)
+    return (
+      [
+        width.toFixed(2),
+        catalog[k][2],
+        +(((width - 0.16) * 9) / 16 + 0.16).toFixed(2),
+      ].join(" × ") + " ft"
+    );
+  if (["round", "mobile", "blue", "armchair", "low"].includes(k))
+    return {
+      round: "Ø 60″ × 30″",
+      mobile: "72″ × 30″ × 29.5″",
+      blue: "55″ × 30″ × 30″",
+      armchair: "31″ × 31″ × 30″",
+      low: "Ø 36″ × 16″",
+    }[k];
   const [, w, d] = catalog[k];
   const max =
     Math.max(...boxes[k].map((p) => p.y + p.h)) -
@@ -75,7 +101,7 @@ function projection(kind, angle) {
     0.46 * (sin * x + cos * z) - 0.89 * y,
   ];
   const faces = [];
-  for (const { x, y, z, a, b, h, c } of boxes[kind]) {
+  for (const { x, y, z, a, b, h, c, round } of boxes[kind]) {
     const dx = a / 2,
       dz = b / 2;
     const X = sin > 0 ? dx : -dx,
@@ -84,6 +110,20 @@ function projection(kind, angle) {
     const depth = sin * x + cos * z + 0.52 * (y + h / 2);
     const face = (shade, ...points) =>
       faces.push({ depth, c, shade, p: points.map(point) });
+    if (round) {
+      const ring = Array.from({ length: 32 }, (_, i) => [
+        dx * Math.cos((i * Math.PI) / 16),
+        h,
+        dz * Math.sin((i * Math.PI) / 16),
+      ]);
+      for (let i = 0; i < 32; i++) {
+        const a = ring[i],
+          b = ring[(i + 1) % 32];
+        face(0.25, a, b, [b[0], 0, b[2]], [a[0], 0, a[2]]);
+      }
+      face(0, ...ring);
+      continue;
+    }
     face(0, [-dx, h, -dz], [dx, h, -dz], [dx, h, dz], [-dx, h, dz]);
     face(0.28, [X, 0, -dz], [X, 0, dz], [X, h, dz], [X, h, -dz]);
     face(0.12, [-dx, 0, Z], [dx, 0, Z], [dx, h, Z], [-dx, h, Z]);

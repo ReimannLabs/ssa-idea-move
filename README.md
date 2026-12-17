@@ -68,6 +68,10 @@ Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights pers
 
 In **New space**, select a room and change a single wall or all its walls. Add furniture and position it in either view, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per center pair or four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
 
+Wall TVs, pegboards and counters stay on a solid classroom wall, including when grid snapping is off. Use **Mounted wall** to change sides. **Stretch to fit wall** sizes a counter to its uninterrupted wall segment, allowing for trim. Set wall TV diagonals from 24 to 80 inches. Both rolling and mounted TVs accept images. Publishing a design makes its screen images public.
+
+Use **Connected pairs** on either two-desk cubicle to build a single row of up to eight pairs. Select **Desk surface** to equip each workspace separately. Furniture and accessories are illustrative and may overlap. Check clearances in both views.
+
 Choose a bench, wall counter or pegboard and adjust **Width** in Properties. Bench posts repeat every six feet or less. The advisor desk is 8 × 8 ft with a 5½ ft rear partition and 3½ ft left partition.
 
 Select a workbench, team table, student desk or counter before adding the X1C or Glowforge. With no compatible surface selected, the planner adds a new bench. Equipment moves with its surface. Use **Position on surface** to slide the group and the × beside each machine to remove it. Models approximate equipment footprints. Verify exact dimensions, ventilation, safety clearances and utility requirements separately.
