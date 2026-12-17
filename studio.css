@@ -1,0 +1,567 @@
+.admin.signIn,
+.admin.dashboard {
+  width: 100%;
+  max-width: none;
+}
+.signIn {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  min-height: 100svh;
+  align-items: stretch;
+}
+.signIn > .bar {
+  display: none;
+}
+.signIn .login {
+  margin: auto;
+  width: min(76%, 360px);
+  padding: 48px 0;
+}
+.signIn .login h2 {
+  font-size: clamp(24px, 2.4vw, 34px);
+  letter-spacing: -1px;
+  margin: 42px 0 24px;
+  color: #133d2f;
+}
+.loginLogo {
+  width: 164px;
+}
+.loginPhoto {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #124732;
+}
+.loginPhoto:before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  background: white;
+  width: clamp(28px, 4vw, 74px);
+  clip-path: polygon(
+    0 0,
+    67% 0,
+    42% 2%,
+    53% 2.5%,
+    30% 5%,
+    37% 6%,
+    32% 9%,
+    60% 12%,
+    51% 13%,
+    68% 14%,
+    52% 15%,
+    72% 19%,
+    48% 22%,
+    60% 23%,
+    46% 24%,
+    55% 27%,
+    30% 31%,
+    40% 31.5%,
+    24% 34%,
+    57% 38%,
+    49% 40%,
+    64% 42%,
+    39% 46%,
+    51% 47%,
+    34% 50%,
+    41% 52%,
+    21% 54%,
+    58% 58%,
+    51% 59%,
+    69% 61%,
+    54% 62%,
+    83% 66%,
+    52% 70%,
+    61% 71%,
+    38% 73%,
+    48% 74%,
+    36% 77%,
+    63% 80%,
+    51% 81%,
+    74% 84%,
+    64% 85%,
+    75% 86%,
+    46% 89%,
+    54% 91%,
+    36% 94%,
+    50% 96%,
+    29% 100%,
+    0 100%
+  );
+}
+.loginPhoto .slide.current {
+  transition-duration: 0.85s;
+}
+.dashboard > .bar {
+  height: 66px;
+  padding: 0 24px;
+  justify-content: flex-start;
+  gap: 16px;
+}
+.dashboard > .bar button:last-child {
+  margin-left: auto;
+}
+.dashboard > .bar .collapse {
+  border: 0;
+  box-shadow: none;
+  padding: 8px;
+}
+.dashboard .workspace {
+  grid-template-columns: 244px minmax(0, 1fr);
+  gap: 0;
+}
+.dashboard .workspace > nav {
+  height: calc(100dvh - 66px);
+  padding: 20px 12px;
+  background: #f7faf8;
+}
+.dashboard .workspace > section {
+  width: min(100%, 1216px);
+  margin: 0 auto;
+  padding: 32px clamp(20px, 4vw, 72px);
+  min-width: 0;
+}
+.dashboard
+  .workspace
+  > section:has(.editForm.project, .editForm.page.pageBuilder) {
+  width: 100%;
+}
+.dashboard .workspace > section > .page {
+  max-width: 940px;
+  margin-inline: auto;
+}
+.dashboard .workspace > section > .project {
+  max-width: none;
+}
+.dashboard .subnav {
+  border-left: 1px solid #cbded5;
+  margin: 0 0 2px 26px;
+  padding-left: 8px;
+}
+.dashboard .subnav:empty {
+  display: none;
+}
+.dashboard .subnav button {
+  width: 100%;
+  min-height: 32px;
+  text-align: left;
+  padding: 4px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dashboard.collapsed .workspace {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.dashboard.collapsed nav button {
+  justify-content: center;
+  padding: 0;
+}
+.collapsed nav span:not(.symbol),
+.collapsed .subnav {
+  display: none;
+}
+.dashboard .workspace .boardWindow {
+  position: fixed;
+  inset: 0;
+  background: white;
+  overflow: auto;
+  z-index: 40;
+  padding: 0 3vw 40px;
+}
+body:has(.boardWindow) {
+  overflow: hidden;
+}
+.boardWindow > .row:first-child {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 14px 0;
+  z-index: 4;
+  border-bottom: 1px solid var(--line);
+}
+.boardEdit .lanes {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(258px, 1fr);
+  overflow: auto;
+  padding-block: 16px;
+}
+.lanes .colTitle {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 650;
+  padding-left: 4px;
+}
+.lanes .colTitle:hover,
+.lanes .colTitle:focus {
+  background: white;
+  border-color: #a4bcb3;
+}
+.lanes section > .row {
+  margin-bottom: 12px;
+}
+.pinPanel,
+.piece,
+.document {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.pinBar,
+.blockTools,
+.fontTools,
+.author {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace article .pinBar button:last-child {
+  margin: 0;
+  color: var(--green);
+  border-color: var(--line);
+}
+.pinBar:not(:empty) {
+  margin: 16px 0;
+}
+.blockTools button {
+  min-height: 34px;
+  padding: 0 10px;
+}
+.blockTools b {
+  cursor: grab;
+}
+.blockGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.blockGrid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.blockGrid img {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.blockGrid .span2 {
+  grid-column: span 2;
+}
+.blockGrid .span3 {
+  grid-column: span 3;
+}
+.blockGrid .span4 {
+  grid-column: span 4;
+}
+.blockGrid .piece {
+  margin: 0;
+  background: #f7faf8;
+  padding: 12px;
+}
+.piece input,
+.piece textarea,
+.piece select {
+  width: 100%;
+  min-width: 0;
+}
+.custom {
+  padding-block: 50px;
+  overflow-wrap: anywhere;
+}
+.dashboard .document .tiptap {
+  padding: 24px;
+  min-height: 360px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.6;
+}
+.dashboard .document .tiptap p {
+  margin: 0 0 8px;
+}
+.dashboard .document .tiptap blockquote {
+  border-left: 4px solid var(--green);
+  padding-left: 16px;
+}
+.fontTools > * {
+  flex: 1;
+  min-width: 120px;
+  margin: 12px 0;
+}
+.factEdit {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.factEdit input {
+  min-width: 0;
+}
+.author {
+  font-weight: 550;
+  font-size: 14px;
+  color: #284f43;
+  margin-block: 6px;
+}
+.author img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.picture img {
+  width: 86px;
+  max-height: 86px;
+  object-fit: contain;
+}
+.picture dialog {
+  width: min(92vw, 390px);
+  border: none;
+  border-radius: 18px;
+  padding: 22px;
+}
+.picture dialog::backdrop {
+  background: #071d1bad;
+}
+.picture canvas {
+  width: 100%;
+  max-height: 38vh;
+  object-fit: contain;
+}
+.picture input[type="range"] {
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  accent-color: var(--green);
+}
+.picture .pending {
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+}
+.surveyBanner,
+.squarePrompt {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  max-height: 360px;
+  object-fit: contain;
+}
+.squarePrompt {
+  width: min(320px, 100%);
+  margin-inline: auto;
+}
+.toasts {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 100;
+  width: min(330px, 90vw);
+  pointer-events: none;
+}
+.toasts > div {
+  background: white;
+  padding: 14px 18px;
+  box-shadow: 0 8px 28px #09271a20;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.toasts progress {
+  height: 6px;
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  accent-color: var(--green);
+}
+.legal {
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 16px 0 28px;
+  color: #4a6059;
+  border-top: 1px solid var(--line);
+}
+.legal > a {
+  display: inline;
+}
+.legal .row:not(:empty) {
+  margin-bottom: 12px;
+}
+header .bar nav {
+  overflow-x: auto;
+  min-width: 0;
+  justify-content: safe center;
+}
+header nav a {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .signIn {
+    grid-template-columns: 1fr;
+    grid-template-rows: 33svh auto;
+  }
+  .loginPhoto {
+    grid-row: 1;
+  }
+  .loginPhoto:before {
+    inset: auto 0 -1px;
+    width: 100%;
+    height: 24px;
+    clip-path: polygon(
+      0 22%,
+      5% 54%,
+      7% 37%,
+      13% 73%,
+      16% 32%,
+      27% 56%,
+      32% 24%,
+      37% 56%,
+      41% 40%,
+      50% 71%,
+      55% 32%,
+      60% 54%,
+      75% 17%,
+      82% 45%,
+      90% 32%,
+      100% 52%,
+      100% 100%,
+      0 100%
+    );
+  }
+  .signIn .login {
+    margin: 0 auto;
+    padding: 22px 0;
+    width: 84%;
+  }
+  .signIn .login h2 {
+    margin: 20px 0;
+  }
+  .dashboard .workspace,
+  .dashboard.collapsed .workspace {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .dashboard .workspace > section {
+    padding: 20px 12px;
+  }
+  .dashboard .workspace > nav {
+    padding: 12px 3px;
+  }
+  .dashboard > .bar {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .dashboard > .bar > a {
+    font-size: 15px;
+  }
+  .dashboard:not(.collapsed) .workspace > nav {
+    position: fixed;
+    top: 66px;
+    left: 0;
+    width: 230px;
+    z-index: 8;
+    padding: 12px;
+    box-shadow: 8px 16px 32px #00241520;
+  }
+  .dashboard:not(.collapsed) .workspace nav span:not(.symbol) {
+    display: inline;
+  }
+  .dashboard:not(.collapsed) .workspace nav button {
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+  .blockGrid > div[class] {
+    grid-column: 1/-1;
+  }
+}
+.signIn .login {
+  border: 0;
+  box-shadow: none;
+}
+.admin.signIn {
+  background: white;
+}
+.loginPhoto .slide.current {
+  transition: opacity 0.85s ease-in-out;
+}
+.boardEdit .lanes section > .row {
+  flex-wrap: nowrap;
+}
+.boardEdit .colTitle {
+  min-width: 0;
+}
+.boardEdit .lanes section > .row button {
+  padding: 0 10px;
+}
+.workspace .boardEdit .lanes section {
+  min-height: 200px;
+}
+.boardEdit .lanes section > .row button:not(:hover) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loginPhoto .slide.current {
+    transition: none;
+  }
+}
+.workspace article .projectBoards {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+}
+.workspace article .projectBoards button.outline {
+  margin: 0;
+  padding: 12px;
+  color: #164d3c;
+  background: #f3f8f5;
+  border: 0;
+  border-radius: 9px;
+  text-align: left;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.workspace article .projectBoards button.outline:hover {
+  background: #e6f2eb;
+}
+.projectBoards small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.dashboard .workspace > section > .pageBuilder {
+  max-width: none;
+}
+.dashboard .workspace > section > .editForm.document {
+  border: 0;
+  padding: 0;
+}
+.workspace .boardWindow > .row:first-child {
+  flex-wrap: wrap;
+}
+.dashboard .workspace > nav {
+  overscroll-behavior: contain;
+}
+.dashboard .workspace > nav button.outline:not(:hover) {
+  background: transparent;
+}
+.dashboard .workspace > nav button[aria-current] {
+  box-shadow: 0 3px 6px #003c2314;
+}
+.admin .tiptap p {
+  white-space: pre-wrap;
+}
+.admin .tiptap strong {
+  font-weight: 700;
+}
+.admin .tiptap em {
+  font-style: italic;
+}

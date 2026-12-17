@@ -1,6 +1,6 @@
 # DCE Idea School Move Hub
 
-A single-coordinator portal for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. Only updates published in the coordinator workspace appear on the site. School facts live in src.jsx. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
+A single-coordinator portal for planning the move. Public routes include /, /updates, /surveys and the permanent /feedback page. Only updates published in the coordinator workspace appear on the site. Use Site settings to edit the homepage facts and the author profile displayed on updates. The three photographs in public/hero rotate every six seconds. Confirm publication permissions before launch.
 
 ## Local development
 
@@ -11,7 +11,7 @@ Run `npx playwright install chromium` once, then `npm test` after building. To u
 ## Coordinator workflow
 
 - Use Projects for plans and Meetings for dated agendas and notes. Organize uploaded files by library name and search by library or filename. Files are private downloads up to 25 MB each.
-- In Projects, add boards and move tasks by dragging or changing status. Share task titles and statuses or a gallery separately per board on /projects. Sharing reveals the project and board names. Notes, due dates and assignees stay private. Upload up to six new images per save (JPEG, PNG or WebP, 5 MiB each). Shared galleries expose original files including metadata and captions. Check photo permissions and strip location data before uploading.
+- In Projects, add boards and move tasks by dragging or changing status. Share task titles and statuses or a gallery separately per board on /projects. Sharing reveals the project and board names. Notes, due dates and assignees stay private. Upload up to six new images per save (JPEG, PNG or WebP, 5 MiB each). New gallery uploads are converted to WebP on the server. Older originals are unchanged and may include metadata.
 - Save an update or survey privately, then edit and check Publish to make it public. Copy the published page URL to share it. Uncheck Publish to close a survey. Existing answers keep the original questions, including after deletion of the survey.
 - Surveys support 1–10 questions with optional section labels. Add or reorder short answers, paragraphs, single choice, multiple choice with selection limits, scales, rankings and grids and mark each required or optional. Students see one question at a time. Use the icon picker to search Font Awesome by name. An optional four-digit code gates submission only. Questions remain visible and repeat submissions are possible. No student identity is verified. Refresh the workspace to fetch new responses. Search Responses by survey, question or answer, or import a UTF-8 CSV with question headings and one row per response. Each import appends records. Delete responses separately as needed.
 
@@ -54,3 +54,12 @@ Sign in at /admin and choose Surveys, then **Review data**. Responses also has a
 Open **New space** in the coordinator sidebar or go to `/admin#new-space`. Import the private .layout file once. The file is compressed JSON, so treat it as a private drawing. The server stores the plan in SQLite on the NAS. Keep the file and backups outside the public repository.
 
 Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights persist between views. The plan works without WebGL. Dimensions, wall heights, materials and door swings are illustrative.
+
+
+## Publishing and organizing work
+
+- **Site settings** controls the current author byline on all updates, including earlier posts. The sign-in page cycles through eight approved photos every two seconds. Reduced motion pauses autoplay.
+- **Pages** supports headings, text, images, links and dividers. Drag the block handle or use its arrows to reorder. Choose a width in quarter-page increments. Preview, select header or footer placement, and publish. Unpublishing hides the page and its images unless another published record references them.
+- **Projects** lets you pin surveys, documents and boards privately. Open any board in full screen. Removing an occupied column asks before moving tasks to the first remaining column. Existing boards keep their original three columns until edited. Shared task lists show column names.
+- **Documents** stores rich text in SQLite. The searchable catalog uses Google Fonts metadata from @expo-google-fonts/font-directory 0.4.95. First use downloads the regular or first available face from fonts.gstatic.com on the server. SQLite caches it across restarts. The browser uses only the signed-in app endpoint. Bold and italic may be synthesized.
+- **Images** in new uploads are optimized as WebP on the server. Keep original source files separately. Profile and question images use a square crop. Banners keep their aspect ratio. Transfer percentages for batches are estimated from file sizes. Compression uses processing stages. Uploaded images remain private until referenced by published content. Protect the database and its backups.

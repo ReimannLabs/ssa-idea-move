@@ -89,6 +89,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     page.getByRole("button", { name, exact: true }).click();
   const fill = (name, value) => page.locator("[name=" + name + "]").fill(value);
   await page.goto(base + "/admin");
+  await page.locator(".loginPhoto .slide.current").waitFor();
+  assert.equal(await page.locator(".loginPhoto img").count(), 8);
   await fill("password", password);
   await click("Sign in");
   await click("New space");
@@ -111,6 +113,20 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await fill("title", "Space");
   await fill("text", "Ideas");
   await page.getByLabel("Question text").fill("What matters?");
+  await page
+    .getByLabel("Survey header image")
+    .setInputFiles("public/hero/1.jpg");
+  await page.locator(".picture img").first().waitFor();
+  await page.getByText("Question images").click();
+  await page
+    .getByLabel("Section heading image")
+    .setInputFiles("public/hero/2.jpg");
+  await page.locator(".picture img").nth(1).waitFor();
+  await page
+    .getByLabel("Question image", { exact: true })
+    .setInputFiles("public/hero/3.jpg");
+  await click("Use crop");
+  await page.locator(".picture img").nth(2).waitFor();
   await click("Add question");
   await page.getByLabel("Question text").last().fill("Which space?");
   await page.getByLabel("Answer format").last().selectOption("choice");
@@ -134,6 +150,9 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await live.locator("progress[value='0']").first().waitFor();
   const student = await browser.newPage();
   await student.goto(base + url);
+  await student.locator(".squarePrompt").waitFor();
+  assert.equal(await student.locator(".surveyBanner").count(), 2);
+  await student.locator(".squarePrompt").evaluate((img) => img.decode());
   await student.fill("textarea", "Quiet room");
   await student.getByText("Next", { exact: true }).click();
   assert.equal(
@@ -189,7 +208,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
       buffer: Buffer.from(content),
     });
     await click(tab === "Files" ? "Upload" : "Import");
-    await page.getByText(name).waitFor();
+    await page.locator("article").getByText(name).waitFor();
   }
   const link = base + (await page.getByText("Download").getAttribute("href"));
   assert.equal((await fetch(link)).status, 401);
@@ -200,6 +219,10 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     403,
   );
   assert.equal((await (await fetch(base + "/api/public")).json()).length, 1);
+  await click("Upload file");
+  await page.setInputFiles("input[type=file]", "public/hero/1.jpg");
+  await click("Upload");
+  await page.locator("article").getByText("1.webp").waitFor();
   await click("Updates");
   await click("New update");
   await fill("title", "Room plans");
@@ -267,7 +290,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
       );
     await field.getByLabel("Answer format").selectOption(type);
     if (!i) {
-      await field.locator("summary").click();
+      await field.getByText(/Question icon/).click();
       await field.getByLabel("Search icons").fill("star");
       await field.getByRole("button", { name: "star", exact: true }).click();
     } else
@@ -347,6 +370,83 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByText("Response deleted").waitFor();
   assert.ok(!(await all()).some((i) => i.formId === form.id));
 
+  await click("Site settings");
+  await fill("author", "Example author");
+  await page.getByLabel("Value 1", { exact: true }).fill("North campus");
+  await page.getByLabel("Profile picture").setInputFiles("public/hero/1.jpg");
+  await click("Use crop");
+  await page.locator(".picture img").waitFor();
+  await click("Save settings");
+  await page.getByText("Settings saved").waitFor();
+  await student.goto(base);
+  await student.getByText("North campus").waitFor();
+  await student.getByText("Example author").waitFor();
+  const pic = await student.locator(".author img").first().getAttribute("src");
+  const profile = await fetch(base + pic);
+  assert.equal(profile.headers.get("content-type"), "image/webp");
+  const sharp = (await import("sharp")).default;
+  const meta = await sharp(Buffer.from(await profile.arrayBuffer())).metadata();
+  assert.equal(meta.width, meta.height);
+  await click("Pages");
+  await click("New page");
+  await fill("title", "Our timeline");
+  await click("+ Heading");
+  await page.locator(".piece textarea").fill("Opening day");
+  await click("+ Image");
+  await page.getByLabel("Block image").setInputFiles("public/hero/2.jpg");
+  const draft = await page.locator(".piece img").getAttribute("src");
+  const mediaUrl = base + draft.replace("/admin/", "/");
+  assert.equal((await fetch(mediaUrl)).status, 404);
+  await page.getByRole("button", { name: "Move earlier" }).last().click();
+  await page.locator("[name=header]").check();
+  await page.locator("[name=footer]").check();
+  await page.locator("[name=published]").check();
+  await click("Save");
+  await page.getByText("View published page").waitFor();
+  assert.equal((await fetch(mediaUrl)).status, 200);
+  await student.reload();
+  assert.equal(
+    await student.getByRole("link", { name: "Our timeline" }).count(),
+    2,
+  );
+  await student.locator("header").getByText("Our timeline").click();
+  await student.getByText("Opening day").waitFor();
+  await click("Documents");
+  await click("New document");
+  await fill("title", "Advisor agenda");
+  const body = page.getByRole("textbox", { name: "Document body" });
+  await body.fill("Discuss room choices");
+  await body.press("Control+a");
+  await click("Bold");
+  await page.getByLabel("Search Google Fonts").fill("Roboto");
+  await page
+    .locator('option[value="Roboto"],option:text-is("Roboto")')
+    .first()
+    .waitFor({ state: "attached" });
+  await click("Save");
+  await page.getByText("Saved privately").waitFor();
+  await click("Edit");
+  await body.locator("strong").getByText("Discuss room choices").waitFor();
+  await click("Projects");
+  await click("Edit");
+  await page.locator(".pinPanel summary").click();
+  await page.getByText("Document · Advisor agenda").click();
+  await page.getByText("Survey · Classroom priorities").click();
+  await page.getByLabel("Pin board to project").check();
+  await click("Full screen");
+  await click("Add column");
+  await page.getByLabel("Column 4", { exact: true }).fill("Verified");
+  await page.getByLabel("Status of Measure desks").selectOption("3");
+  await click("Remove column 1");
+  await click("Save project");
+  await page.getByText("Project saved").waitFor();
+  assert.equal(await page.locator(".pinBar button").count(), 3);
+  const shared = (await published()).find((i) => i.kind === "project");
+  assert.equal(shared.boards[0].columns[2], "Verified");
+  assert.equal(shared.boards[0].tasks[0].status, 2);
+  assert.ok(!JSON.stringify(await published()).includes("Advisor agenda"));
+  await click("Toggle sidebar");
+  await click("Toggle sidebar");
   await click("Sign out");
   await page.getByText("Coordinator sign in").waitFor();
 });

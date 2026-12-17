@@ -9,7 +9,15 @@ const clean = (text) =>
     .join("\n");
 export function schema(q) {
   const { label, section, type, required, icon } = q;
-  const item = { label, section, type, required, icon };
+  const item = {
+    label,
+    section,
+    type,
+    required,
+    icon,
+    image: q.image,
+    heading: q.heading,
+  };
   if (["choice", "multi", "rank", "grid"].includes(type))
     item.options = clean(q.options);
   if (type === "grid") item.topics = clean(q.topics);

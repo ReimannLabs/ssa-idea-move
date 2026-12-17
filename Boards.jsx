@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Fa } from "./Icons.jsx";
-const lanes = ["To do", "In progress", "Done"];
+const standard = ["To do", "In progress", "Done"];
 function Photo({ photo, privateView = false }) {
   const [preview, set] = useState("");
   useEffect(() => {
@@ -31,7 +31,7 @@ export function PublicProjects({ projects }) {
               {b.tasks.map((task, j) => (
                 <div key={j} className="row spread publicTask">
                   <span>{task.title}</span>
-                  <small>{lanes[task.status]}</small>
+                  <small>{(b.columns || standard)[task.status]}</small>
                 </div>
               ))}
               <div className="gallery">
@@ -54,6 +54,7 @@ export function projectForm(edit, boards, v) {
   if (edit.id) data.append("id", edit.id);
   data.append("title", v.title);
   data.append("text", v.text);
+  data.append("pins", JSON.stringify(v.pins || []));
   let index = 0;
   data.append(
     "boards",
@@ -71,10 +72,30 @@ export function projectForm(edit, boards, v) {
   if (index > 6) throw Error("Save up to six new photos at a time.");
   return data;
 }
-export function Boards({ boards, set }) {
-  const [active, select] = useState(0);
+export function Boards({ boards, set, initial = 0, expanded, expand, busy }) {
+  const [active, select] = useState(initial);
   const [editing, edit] = useState(null);
   const b = boards[active];
+  const lanes = b?.columns || standard;
+  function dropColumn(i) {
+    const count = b.tasks.filter((t) => t.status === i).length;
+    if (
+      count &&
+      !confirm(
+        "Move " +
+          count +
+          " tasks to the first remaining column and remove this column?",
+      )
+    )
+      return;
+    patch({
+      columns: lanes.filter((_, j) => i !== j),
+      tasks: b.tasks.map((t) => ({
+        ...t,
+        status: t.status === i ? 0 : t.status > i ? t.status - 1 : t.status,
+      })),
+    });
+  }
   function switchTo(i) {
     select(i);
     edit(null);
@@ -101,9 +122,20 @@ export function Boards({ boards, set }) {
     });
   }
   return (
-    <div className="boardEdit">
+    <div className={"boardEdit" + (expanded ? " boardWindow" : "")}>
       <div className="row spread">
         <h3>Boards</h3>
+        <div className="blockTools">
+          {expanded && <button disabled={busy}>Save project</button>}
+          <button
+            type="button"
+            className="outline"
+            onClick={() => expand(!expanded)}
+          >
+            <Fa name={expanded ? "compress" : "expand"} />
+            {expanded ? "Back to project" : "Full screen"}
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -126,6 +158,7 @@ export function Boards({ boards, set }) {
             className={active === i ? "" : "outline"}
             onClick={() => switchTo(i)}
           >
+            {board.pinned && <Fa name="thumbtack" />}
             {board.name || "Untitled"}
           </button>
         ))}
@@ -141,10 +174,30 @@ export function Boards({ boards, set }) {
               onChange={(e) => patch({ name: e.target.value })}
             />
           </label>
+          <div className="row spread">
+            <label>
+              <input
+                type="checkbox"
+                checked={!!b.pinned}
+                onChange={(e) => patch({ pinned: e.target.checked })}
+              />{" "}
+              Pin board to project
+            </label>
+            <button
+              type="button"
+              className="outline"
+              disabled={lanes.length >= 24}
+              onClick={() =>
+                patch({ columns: [...lanes, "Column " + (lanes.length + 1)] })
+              }
+            >
+              Add column
+            </button>
+          </div>
           <div className="lanes">
             {lanes.map((lane, status) => (
               <section
-                key={lane}
+                key={status}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -152,7 +205,31 @@ export function Boards({ boards, set }) {
                   if (id) task(Number(id), { status });
                 }}
               >
-                <strong>{lane}</strong>
+                <div className="row">
+                  <input
+                    className="colTitle"
+                    aria-label={"Column " + (status + 1)}
+                    maxLength={60}
+                    required
+                    value={lane}
+                    onChange={(e) =>
+                      patch({
+                        columns: lanes.map((x, k) =>
+                          k === status ? e.target.value : x,
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={"Remove column " + (status + 1)}
+                    disabled={lanes.length === 1}
+                    className="outline"
+                    onClick={() => dropColumn(status)}
+                  >
+                    <Fa name="xmark" />
+                  </button>
+                </div>
                 {b.tasks.map(
                   (t, i) =>
                     t.status === status && (
@@ -342,7 +419,6 @@ export function Boards({ boards, set }) {
           </button>
         </>
       )}
-      <p>Save the project to apply changes to all boards.</p>
     </div>
   );
 }

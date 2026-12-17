@@ -1,0 +1,186 @@
+import sharp from "sharp";
+import multer from "multer";
+import { randomUUID } from "node:crypto";
+import catalog from "./fontCatalog.json" with { type: "json" };
+const jobs = new Map();
+export function stage(req, i, phase) {
+  const id = req.get("X-Transfer");
+  if (!id || id.length > 60) return;
+  if (!jobs.has(id)) {
+    jobs.set(id, []);
+    setTimeout(() => jobs.delete(id), 120000).unref();
+  }
+  jobs.get(id)[i] = phase;
+}
+export async function compress(input, req, i = 0, max = 2000) {
+  stage(req, i, "Decoding");
+  const image = sharp(input, {
+    limitInputPixels: 50000000,
+    animated: !req.body.square,
+  }).rotate();
+  const meta = await image.metadata();
+  if (
+    !["jpeg", "png", "gif", "webp", "heif", "tiff", "avif"].includes(
+      meta.format,
+    )
+  )
+    throw Error();
+  if (req.body.square) {
+    const { Zoom, Horizontal, Vertical } = JSON.parse(req.body.square);
+    if (
+      ![Zoom, Horizontal, Vertical].every(Number.isFinite) ||
+      Zoom < 1 ||
+      Zoom > 4 ||
+      Horizontal < 0 ||
+      Horizontal > 100 ||
+      Vertical < 0 ||
+      Vertical > 100
+    )
+      throw Error();
+    const { width, height } = meta.autoOrient || meta;
+    const size = Math.max(1, Math.floor(Math.min(width, height) / Zoom));
+    image.extract({
+      left: Math.round(((width - size) * Horizontal) / 100),
+      top: Math.round(((height - size) * Vertical) / 100),
+      width: size,
+      height: size,
+    });
+  }
+  stage(req, i, "Compressing");
+  const bytes = await image
+    .resize({
+      width: max,
+      height: max,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 84 })
+    .toBuffer();
+  stage(req, i, "Saving");
+  return bytes;
+}
+const str = (x, max) => typeof x === "string" && x.length <= max;
+const media = (x) => !x || (typeof x === "string" && /^[a-f0-9-]{36}$/.test(x));
+export const extraKinds = ["site", "page", "document"];
+export function extra(kind, b) {
+  if (
+    kind === "site" &&
+    str(b.name, 100) &&
+    media(b.avatar) &&
+    Array.isArray(b.facts) &&
+    b.facts.length <= 16 &&
+    b.facts.every(
+      (f) =>
+        Array.isArray(f) &&
+        f.length === 2 &&
+        f.every((t) => str(t, 100) && t.trim()),
+    )
+  )
+    return { name: b.name, avatar: b.avatar, facts: b.facts };
+  if (
+    kind === "document" &&
+    b.content?.type === "doc" &&
+    Array.isArray(b.content.content)
+  )
+    return { content: b.content };
+  if (
+    kind === "page" &&
+    Array.isArray(b.blocks) &&
+    b.blocks.length <= 80 &&
+    b.blocks.every(
+      (k) =>
+        ["Heading", "Text", "Image", "Button", "Divider"].includes(k.type) &&
+        [1, 2, 3, 4].includes(k.width) &&
+        str(k.text, 5000) &&
+        str(k.href, 1024) &&
+        media(k.image) &&
+        (!k.href || /^(https?:\/\/|\/(?![\/\\]))/i.test(k.href)),
+    )
+  )
+    return { blocks: b.blocks, header: !!b.header, footer: !!b.footer };
+  if (
+    kind === "form" &&
+    (!media(b.banner) ||
+      !Array.isArray(b.questions) ||
+      !b.questions.every((q) => media(q?.image) && media(q?.heading)))
+  )
+    return null;
+  return extraKinds.includes(kind)
+    ? null
+    : kind === "form"
+      ? { banner: b.banner }
+      : {};
+}
+export function installStudio(app, db, authenticated, list) {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,bytes BLOB, created INTEGER);CREATE TABLE IF NOT EXISTS fonts(name TEXT PRIMARY KEY,bytes BLOB)",
+  );
+  app.get("/api/media/:id", (req, res) => {
+    const id = req.params.id;
+    const shared = list(
+      "kind IN ('form','page','site') AND json_extract(body,'$.published')=1",
+    ).some(
+      (i) =>
+        i.avatar === id ||
+        i.banner === id ||
+        i.questions?.some((q) => q.image === id || q.heading === id) ||
+        i.blocks?.some((k) => k.image === id),
+    );
+    if (!shared) return res.sendStatus(404);
+    send(id, res);
+  });
+  function send(id, res) {
+    const row = db.prepare("SELECT bytes FROM media WHERE id=?").get(id);
+    if (!row) return res.sendStatus(404);
+    res.type("image/webp").send(Buffer.from(row.bytes));
+  }
+  app.get("/api/admin/media/:id", authenticated, (req, res) =>
+    send(req.params.id, res),
+  );
+  app.get("/api/admin/transfer/:id", authenticated, (req, res) =>
+    res.json(jobs.get(req.params.id) || []),
+  );
+  app.post(
+    "/api/admin/media",
+    authenticated,
+    multer({ limits: { fileSize: 25000000, files: 1 } }).single("file"),
+    async (req, res) => {
+      const id = randomUUID();
+      const bytes = await compress(
+        req.file.buffer,
+        req,
+        0,
+        req.body.square ? 960 : 2000,
+      );
+      db.prepare("INSERT INTO media VALUES(?,?,?)").run(id, bytes, Date.now());
+      res.json({ id });
+    },
+  );
+  app.get("/api/admin/fonts", authenticated, (req, res) =>
+    res.json(Object.keys(catalog)),
+  );
+  app.get("/api/admin/fonts/:name", authenticated, async (req, res) => {
+    const name = req.params.name;
+    if (!Object.hasOwn(catalog, name)) return res.sendStatus(404);
+    let row = db.prepare("SELECT bytes FROM fonts WHERE name=?").get(name);
+    if (!row) {
+      const url = new URL(catalog[name]);
+      if (url.origin !== "https://fonts.gstatic.com")
+        return res.sendStatus(400);
+      const r = await fetch(url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) return res.sendStatus(502);
+      const bytes = Buffer.from(await r.arrayBuffer());
+      if (
+        bytes.length > 30000000 ||
+        ![0x00010000, 0x4f54544f, 0x74746366].includes(bytes.readUInt32BE(0))
+      )
+        return res.sendStatus(502);
+      db.prepare("INSERT OR IGNORE INTO fonts VALUES(?,?)").run(name, bytes);
+      row = { bytes };
+    }
+    res.type("font/ttf").send(Buffer.from(row.bytes));
+  });
+}

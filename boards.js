@@ -1,3 +1,4 @@
+import { compress } from "./studio.js";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
 const text = (s, max = 160) =>
@@ -10,6 +11,11 @@ function validate(boards) {
       (b) =>
         b &&
         text(b.name) &&
+        (b.columns == null ||
+          (Array.isArray(b.columns) &&
+            b.columns.length > 0 &&
+            b.columns.length <= 24 &&
+            b.columns.every((x) => text(x, 60)))) &&
         Array.isArray(b.tasks) &&
         Array.isArray(b.photos) &&
         b.tasks.every(
@@ -19,7 +25,9 @@ function validate(boards) {
             optional(t.detail, 5000) &&
             optional(t.assignee, 100) &&
             optional(t.due, 10) &&
-            [0, 1, 2].includes(t.status),
+            Number.isInteger(t.status) &&
+            t.status >= 0 &&
+            t.status < (b.columns?.length ?? 3),
         ) &&
         b.photos.every(
           (photo) =>
@@ -33,6 +41,7 @@ function publicBoards(boards) {
     .filter((b) => b.shareTasks === true || b.sharePhotos === true)
     .map((b) => ({
       name: b.name,
+      columns: b.shareTasks === true ? b.columns : undefined,
       tasks:
         b.shareTasks === true
           ? b.tasks.map(({ title, status }) => ({ title, status }))
@@ -65,11 +74,11 @@ export function installBoards(app, db, get, save, authenticated) {
     limits: {
       fileSize: 5 * 1024 * 1024,
       files: 6,
-      fields: 4,
+      fields: 5,
       fieldSize: 1048576,
     },
   }).array("photos", 6);
-  app.post("/api/admin/project", authenticated, upload, (req, res) => {
+  app.post("/api/admin/project", authenticated, upload, async (req, res) => {
     const { id = randomUUID(), title, text: notes } = req.body;
     const previous = get(id);
     if (
@@ -83,6 +92,14 @@ export function installBoards(app, db, get, save, authenticated) {
       return res.status(400).json({
         error: "Each board needs a name and each task needs a title.",
       });
+    const pins = JSON.parse(req.body.pins || "[]");
+    if (
+      !Array.isArray(pins) ||
+      !pins.every((x) => typeof x === "string" && x.length <= 60)
+    )
+      return res.sendStatus(400);
+    for (const [i, f] of req.files.entries())
+      f.buffer = await compress(f.buffer, req, i);
     const existing = new Set(
       db
         .prepare("SELECT id FROM photos WHERE project=?")
@@ -113,6 +130,7 @@ export function installBoards(app, db, get, save, authenticated) {
           title,
           text: notes,
           boards,
+          pins,
           published: publicBoards(boards).length > 0,
         },
         id,

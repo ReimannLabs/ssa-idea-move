@@ -1,3 +1,13 @@
+import {
+  defaults,
+  Site,
+  Author,
+  Grid,
+  PageBuilder,
+  Picture,
+  Toasts,
+  upload as transfer,
+} from "./Studio.jsx";
 import { Space } from "./Space.jsx";
 import { Boards, PublicProjects, projectForm } from "./Boards.jsx";
 import { Answer, Settings, schema } from "./Fields.jsx";
@@ -9,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/roboto";
 import "@fontsource-variable/roboto-slab";
 import "./style.css";
+import "./studio.css";
 import {
   Pause,
   Play,
@@ -38,8 +49,11 @@ import {
   Trash2,
 } from "./Icons.jsx";
 
+const Document = React.lazy(() => import("./Document.jsx"));
 async function api(path, body, method) {
   const file = body instanceof FormData;
+  if (file && [...body.values()].some((x) => x instanceof File))
+    return transfer(path, body);
   const r = await fetch("/api/" + path, {
     method: method || (body ? "POST" : "GET"),
     headers: {
@@ -64,7 +78,7 @@ const date = (t) =>
     day: "numeric",
     year: "numeric",
   });
-function Header({ path, projects }) {
+function Header({ path, projects, pages }) {
   const active = path.startsWith("/updates/")
     ? "/updates"
     : path.startsWith("/survey/")
@@ -81,6 +95,9 @@ function Header({ path, projects }) {
             ["/", "Home"],
             ["/updates", "Updates"],
             ["/surveys", "Surveys"],
+            ...pages
+              .filter((p) => p.header)
+              .map((p) => ["/page/" + p.id, p.title]),
             ...(projects.length ? [["/projects", "Projects"]] : []),
           ].map(([link, label]) => (
             <a
@@ -101,7 +118,7 @@ function Header({ path, projects }) {
     </header>
   );
 }
-function Cards({ items, form = false }) {
+function Cards({ items, form = false, site }) {
   return items.map((i) => {
     const Icon = form ? ClipboardList : Newspaper;
     return (
@@ -127,6 +144,7 @@ function Cards({ items, form = false }) {
                   (i.questions.length === 1 ? "" : "s")}
             </small>
           )}
+          {!form && <Author site={site} />}
           {i.created && <time>{date(i.created)}</time>}
           <h3>{i.title}</h3>
           <p>{i.text.split("\n")[0]}</p>
@@ -136,27 +154,31 @@ function Cards({ items, form = false }) {
     );
   });
 }
-function Facts() {
+function Facts({ facts = defaults }) {
+  if (!facts.length) return null;
   return (
     <aside>
       <h2>Move at a glance</h2>
-      {[
-        [MapPin, "Destination", "District high school"],
-        [School, "New space", "5 classrooms"],
-        [Users, "Students", "About 56"],
-        [GraduationCap, "Advisors", "3"],
-      ].map(([Icon, k, v]) => (
-        <div className="fact" key={k}>
-          <Icon />
-          {k}
-          <strong>{v}</strong>
-        </div>
-      ))}
+      {facts.map(([k, v], i) => {
+        const Icon = [MapPin, School, Users, GraduationCap][i] || School;
+        return (
+          <div className="fact" key={i}>
+            <Icon />
+            {k}
+            <strong>{v}</strong>
+          </div>
+        );
+      })}
     </aside>
   );
 }
-const photos = ["/hero/1.jpg", "/hero/2.jpg", "/hero/3.jpg"];
-function Slideshow() {
+const heroPhotos = ["/hero/1.jpg", "/hero/2.jpg", "/hero/3.jpg"];
+const loginPhotos = Array.from(
+  { length: 8 },
+  (_, i) => "/login/" + i + ".webp",
+);
+function Slideshow({ login = false }) {
+  const photos = login ? loginPhotos : heroPhotos;
   const [paused, pause] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -175,7 +197,10 @@ function Slideshow() {
     function schedule() {
       clearInterval(timer);
       if (!document.hidden)
-        timer = setInterval(() => show((i) => (i + 1) % photos.length), 6000);
+        timer = setInterval(
+          () => show((i) => (i + 1) % photos.length),
+          login ? 2000 : 6000,
+        );
     }
     schedule();
     document.addEventListener("visibilitychange", schedule);
@@ -216,11 +241,12 @@ const question = (q) =>
   typeof q === "string"
     ? { label: q, type: "long", required: true, section: "" }
     : q;
-function Builder({ initial, locked }) {
+function Builder({ initial, locked, cover }) {
+  const [banner, image] = useState(cover);
   const [protect, toggle] = useState(!!locked);
   const [rows, set] = useState(() => (initial || [""]).map(question));
   const change = (i, patch) =>
-    set(rows.map((q, j) => (i === j ? { ...q, ...patch } : q)));
+    set((current) => current.map((q, j) => (i === j ? { ...q, ...patch } : q)));
   function move(i, j) {
     const next = rows.slice();
     next.splice(j, 0, ...next.splice(i, 1));
@@ -228,6 +254,8 @@ function Builder({ initial, locked }) {
   }
   return (
     <>
+      <Picture title="Survey header image" value={banner} onChange={image} />
+      <input type="hidden" name="banner" value={banner || ""} />
       <label>
         <input
           type="checkbox"
@@ -258,6 +286,20 @@ function Builder({ initial, locked }) {
       {rows.map((q, i) => (
         <fieldset key={i}>
           <legend>Question {i + 1}</legend>
+          <details>
+            <summary>Question images</summary>
+            <Picture
+              title="Section heading image"
+              value={q.heading}
+              onChange={(heading) => change(i, { heading })}
+            />
+            <Picture
+              square
+              title="Question image"
+              value={q.image}
+              onChange={(image) => change(i, { image })}
+            />
+          </details>
           <label>
             Section name (optional)
             <input
@@ -400,13 +442,20 @@ function Survey({ item }) {
       <h1 ref={prompt} tabIndex={-1}>
         Thank you!
       </h1>
-      <p>The move coordinator received your response.</p>
+      <p>Response submitted.</p>
       <a className="btn" href="/">
         Return home
       </a>
     </div>
   ) : (
     <form className="survey" onSubmit={submit}>
+      {item.banner && (
+        <img
+          className="surveyBanner"
+          alt=""
+          src={"/api/media/" + item.banner}
+        />
+      )}
       <h1>{item.title}</h1>
       <p className="copy">{item.text}</p>
       {item.id !== "feedback" && (
@@ -424,11 +473,17 @@ function Survey({ item }) {
           </div>
         </>
       )}
+      {q.heading && (
+        <img className="surveyBanner" alt="" src={"/api/media/" + q.heading} />
+      )}
       <fieldset key={step} className={back ? "prompt reverse" : "prompt"}>
         <legend tabIndex={-1} ref={prompt}>
           {q.icon && <Fa name={q.icon} />} {q.label}
           {!q.required ? " (optional)" : ""}
         </legend>
+        {q.image && (
+          <img className="squarePrompt" alt="" src={"/api/media/" + q.image} />
+        )}
         {["grid", "multi", "scale", "rank"].includes(q.type) ? (
           <Answer
             q={q}
@@ -451,12 +506,7 @@ function Survey({ item }) {
         ) : q.type === "short" ? (
           <input {...field} aria-label={q.label} maxLength={300} />
         ) : (
-          <textarea
-            placeholder="Write your answer here"
-            {...field}
-            aria-label={q.label}
-            maxLength={3000}
-          />
+          <textarea {...field} aria-label={q.label} maxLength={3000} />
         )}
         {!q.required && answers[step] !== "" && (
           <button
@@ -533,6 +583,9 @@ function Public() {
       .then(set)
       .catch((e) => warn(e.message));
   }, []);
+  const pages = data?.filter((i) => i.kind === "page") || [],
+    site = data?.find((i) => i.kind === "site");
+  const custom = pages.find((p) => path === "/page/" + p.id);
   const projects = data?.filter((i) => i.kind === "project") ?? [];
   const updates = data?.filter((i) => i.kind === "update") ?? [];
   const emptyUpdates = data && !updates.length ? <p>No updates yet.</p> : null;
@@ -542,10 +595,15 @@ function Public() {
   );
   return (
     <>
-      <Header path={path} projects={projects} />
+      <Header pages={pages} path={path} projects={projects} />
       <main>
         <ErrorText error={error} />
-        {path === "/" ? (
+        {custom ? (
+          <section className="wrap custom">
+            <h1>{custom.title}</h1>
+            <Grid blocks={custom.blocks} />
+          </section>
+        ) : path === "/" ? (
           <>
             <section className="hero">
               <Slideshow />
@@ -554,8 +612,7 @@ function Public() {
                   <h1>We're moving!</h1>
                   <p>
                     Next school year, DCE Idea School will move into five
-                    classrooms at a district high school. Help us plan how to
-                    use them.
+                    classrooms at a district high school.
                   </p>
                   <div className="row">
                     <a href="/surveys" className="btn">
@@ -579,9 +636,9 @@ function Public() {
                   )}
                 </div>
                 {emptyUpdates}
-                <Cards items={updates.slice(0, 3)} />
+                <Cards site={site} items={updates.slice(0, 3)} />
               </section>
-              <Facts />
+              <Facts facts={site?.facts} />
             </div>
           </>
         ) : (
@@ -608,7 +665,7 @@ function Public() {
               <>
                 <h1>Move updates</h1>
                 {emptyUpdates}
-                <Cards items={updates} />
+                <Cards site={site} items={updates} />
               </>
             ) : path === "/surveys" ? (
               <>
@@ -621,7 +678,10 @@ function Public() {
               <>
                 <h1>{item.title}</h1>
                 {item.created && (
-                  <time className="byline">{date(item.created)}</time>
+                  <div className="row">
+                    <Author site={site} />
+                    <time className="byline">{date(item.created)}</time>
+                  </div>
                 )}
                 <p className="copy story">{item.text}</p>
                 <a className="btn" href="/feedback">
@@ -639,12 +699,32 @@ function Public() {
           <div className="credits">
             <strong>DCE Idea School</strong>
             <br />A Project by Ethan Reimann, Powered by{" "}
-            <a href="https://reimannlabs.com">Reimann Labs (reimannlabs.com)</a>
+            <a href="https://reimannlabs.com">Reimann Labs</a>
           </div>
           <a href="/admin">
             <LockKeyhole />
             Coordinator sign in
           </a>
+        </div>
+        <div className="wrap legal">
+          <div className="row">
+            {pages
+              .filter((p) => p.footer)
+              .map((p) => (
+                <a key={p.id} href={"/page/" + p.id}>
+                  {p.title}
+                </a>
+              ))}
+          </div>
+          This independent website is created and managed by a current D.C.
+          Everest Idea School student. It is unaffiliated with D.C. Everest, and
+          its content does not represent the district or Idea School. The
+          student develops and maintains the site with Idea staff and district
+          administrators through the{" "}
+          <a href="https://seniorhigh.dce.k12.wi.us/student-life/superintendentstudentdvisory">
+            Superintendent Student Advisory Program
+          </a>
+          .
         </div>
       </footer>
     </>
@@ -654,6 +734,9 @@ const sections = {
   project: ["Projects", Folder],
   space: ["New space", () => <Fa name="cube" />],
   meeting: ["Meetings", CalendarDays],
+  document: ["Documents", () => <Fa name="file-lines" />],
+  page: ["Pages", () => <Fa name="table-cells-large" />],
+  site: ["Site settings", () => <Fa name="gear" />],
   file: ["Files", Files],
   update: ["Updates", Newspaper],
   form: ["Surveys", ClipboardList],
@@ -661,7 +744,25 @@ const sections = {
 };
 function Admin() {
   const [boards, setBoards] = useState([]);
-  function startEdit(i) {
+  const [collapsed, collapse] = useState(
+    () =>
+      (localStorage.getItem("collapsed") ?? String(innerWidth <= 760)) ===
+      "true",
+  );
+  const [initial, index] = useState(0),
+    [expanded, expand] = useState(false);
+  function hideMobile() {
+    if (innerWidth <= 760) collapse(true);
+  }
+  function startEdit(i, board = 0, full = false) {
+    hideMobile();
+    filter("");
+    index(board);
+    expand(full);
+    if (i.kind) select(i.kind);
+    inspect(null);
+    say("");
+    warn("");
     setBoards(i.boards || []);
     open(i);
   }
@@ -696,7 +797,7 @@ function Admin() {
     run();
   }, []);
   const upload = ["file", "response"].includes(kind),
-    publish = ["update", "form"].includes(kind);
+    publish = ["update", "form", "page"].includes(kind);
   function submit(e) {
     e.preventDefault();
     const f = new FormData(e.currentTarget),
@@ -715,7 +816,10 @@ function Admin() {
           ? result.count + " responses imported"
           : "File uploaded";
       }
+      if (kind === "document") v.content = JSON.parse(v.content);
+      if (kind === "page") v.blocks = JSON.parse(v.blocks);
       if (kind === "project") {
+        v.pins = f.getAll("pins");
         await api("admin/project", projectForm(edit, boards, v));
         return "Project saved";
       }
@@ -743,8 +847,27 @@ function Admin() {
         .includes(search.toLowerCase()),
   );
   return (
-    <main className="admin wrap">
+    <main
+      className={
+        "admin wrap " +
+        (items ? "dashboard" : "signIn") +
+        (collapsed ? " collapsed" : "")
+      }
+    >
+      <Toasts />
       <div className="bar">
+        <button
+          className="outline collapse"
+          title="Toggle sidebar"
+          aria-label="Toggle sidebar"
+          aria-expanded={!collapsed}
+          onClick={() => {
+            localStorage.setItem("collapsed", String(!collapsed));
+            collapse(!collapsed);
+          }}
+        >
+          <Fa name="bars" />
+        </button>
         <a href="/">
           <MountainSnow />
           Move Hub
@@ -766,56 +889,123 @@ function Admin() {
         )}
       </div>
       {!items ? (
-        <form className="page login" onSubmit={submit}>
-          <LockKeyhole size={26} />
-          <h2>Coordinator sign in</h2>
-          <label>
-            Password
-            <input
-              autoComplete="current-password"
-              name="password"
-              type="password"
-              required
-            />
-          </label>
-          <ErrorText error={error} />
-          <button disabled={busy}>Sign in</button>
-        </form>
+        <>
+          <form className="page login" onSubmit={submit}>
+            <a href="/">
+              <img
+                className="loginLogo"
+                src="/idea.webp"
+                alt="DCE Idea School"
+              />
+            </a>
+            <h2>Coordinator sign in</h2>
+            <label>
+              Password
+              <input
+                autoComplete="current-password"
+                name="password"
+                type="password"
+                required
+              />
+            </label>
+            <ErrorText error={error} />
+            <button disabled={busy}>Sign in</button>
+          </form>
+          <div className="loginPhoto">
+            <Slideshow login />
+          </div>
+        </>
       ) : (
         <>
           <div className="workspace">
             <nav aria-label="Workspace">
               {Object.entries(sections).map(([key, [title, Icon]]) => (
-                <button
-                  title={title}
-                  aria-current={key === kind ? "page" : undefined}
-                  aria-label={title}
-                  disabled={busy}
-                  className={key === kind ? "" : "outline"}
-                  key={key}
-                  onClick={() => {
-                    history.replaceState(
-                      null,
-                      "",
-                      key === "space" ? "#new-space" : location.pathname,
-                    );
-                    select(key);
-                    inspect(null);
-                    open(null);
-                    filter("");
-                    warn("");
-                    say("");
-                  }}
-                >
-                  <Icon />
-                  <span>{title}</span>
-                </button>
+                <React.Fragment key={key}>
+                  <button
+                    title={title}
+                    aria-current={key === kind ? "page" : undefined}
+                    aria-label={title}
+                    disabled={busy}
+                    className={key === kind ? "" : "outline"}
+                    key={key}
+                    onClick={() => {
+                      history.replaceState(
+                        null,
+                        "",
+                        key === "space" ? "#new-space" : location.pathname,
+                      );
+                      select(key);
+                      hideMobile();
+                      inspect(null);
+                      open(null);
+                      filter("");
+                      warn("");
+                      say("");
+                    }}
+                  >
+                    <Icon />
+                    <span>{title}</span>
+                  </button>
+                  {kind === key &&
+                    [
+                      "project",
+                      "form",
+                      "document",
+                      "page",
+                      "meeting",
+                      "update",
+                    ].includes(key) && (
+                      <div className="subnav">
+                        {items
+                          .filter((x) => x.kind === key)
+                          .map((x) => (
+                            <button
+                              className="outline"
+                              disabled={busy}
+                              key={x.id}
+                              title={x.title}
+                              aria-label={"Open " + x.title}
+                              onClick={() => startEdit(x)}
+                            >
+                              {x.title}
+                            </button>
+                          ))}
+                        {kind === "project" &&
+                          edit &&
+                          boards.map((x, j) => (
+                            <button
+                              key={j}
+                              className="outline"
+                              onClick={() => {
+                                hideMobile();
+                                index(j);
+                                expand(true);
+                              }}
+                            >
+                              <Fa name="table-columns" />
+                              {x.name}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                </React.Fragment>
               ))}
             </nav>
             <section>
               <ErrorText error={error} />
               <p role="status">{notice}</p>
-              {kind === "space" ? (
+              {kind === "site" ? (
+                <Site
+                  site={items.find((i) => i.kind === "site")}
+                  busy={busy}
+                  save={(v) =>
+                    run(async () => {
+                      await api("admin/save", v);
+                      return "Settings saved";
+                    })
+                  }
+                />
+              ) : kind === "space" ? (
                 <Space />
               ) : review ? (
                 <Review
@@ -833,7 +1023,13 @@ function Admin() {
                   }
                 />
               ) : edit ? (
-                <form className="page" onSubmit={submit}>
+                <form
+                  className={
+                    "page editForm " + (kind === "page" ? "pageBuilder" : kind)
+                  }
+                  key={edit.id || kind}
+                  onSubmit={submit}
+                >
                   <h2>
                     {upload
                       ? kind === "file"
@@ -886,31 +1082,74 @@ function Admin() {
                           defaultValue={edit.title}
                         />
                       </label>
-                      <label>
-                        {
+                      {kind === "document" ? (
+                        <React.Suspense fallback={<p>Loading editor…</p>}>
+                          <Document item={edit} />
+                        </React.Suspense>
+                      ) : kind === "page" ? (
+                        <PageBuilder item={edit} />
+                      ) : (
+                        <label>
                           {
-                            project: "Project details and next steps",
-                            meeting: "Agenda, preparation and notes",
-                            update: "Article",
-                            form: "Introduction",
-                          }[kind]
-                        }
-                        <textarea
-                          rows={kind === "form" || kind === "project" ? 3 : 8}
-                          name="text"
-                          required={kind !== "project"}
-                          maxLength={30000}
-                          defaultValue={edit.text}
-                        />
-                      </label>
+                            {
+                              project: "Project details and next steps",
+                              meeting: "Agenda, preparation and notes",
+                              update: "Article",
+                              form: "Introduction",
+                            }[kind]
+                          }
+                          <textarea
+                            rows={kind === "form" || kind === "project" ? 3 : 8}
+                            name="text"
+                            required={kind !== "project"}
+                            maxLength={30000}
+                            defaultValue={edit.text}
+                          />
+                        </label>
+                      )}
                       {kind === "form" && (
                         <Builder
                           initial={edit.questions}
+                          cover={edit.banner}
                           locked={edit.requiresCode}
                         />
                       )}
                       {kind === "project" && (
-                        <Boards boards={boards} set={setBoards} />
+                        <>
+                          <details className="pinPanel">
+                            <summary>Pin surveys and documents</summary>
+                            {items
+                              .filter((x) =>
+                                ["document", "form"].includes(x.kind),
+                              )
+                              .map((x) => (
+                                <label key={x.id}>
+                                  <input
+                                    type="checkbox"
+                                    value={x.id}
+                                    name="pins"
+                                    defaultChecked={edit.pins?.includes(x.id)}
+                                  />
+                                  {x.kind === "form" ? "Survey" : "Document"} ·{" "}
+                                  {x.title}
+                                </label>
+                              ))}
+                            {!items.some((x) =>
+                              ["document", "form"].includes(x.kind),
+                            ) && (
+                              <p>Create a survey or document to pin it here.</p>
+                            )}
+                          </details>
+                          <Boards
+                            key={initial}
+                            initial={initial}
+                            expanded={expanded}
+                            expand={expand}
+                            busy={busy}
+                            boards={boards}
+                            set={setBoards}
+                          />
+                        </>
                       )}
                       {publish && (
                         <label>
@@ -970,7 +1209,7 @@ function Admin() {
                   {!visible.length && (
                     <p className="empty">
                       {search
-                        ? "No matches. Try a different search."
+                        ? "No matches."
                         : "No " + sections[kind][0].toLowerCase() + " yet."}
                     </p>
                   )}
@@ -989,16 +1228,69 @@ function Admin() {
                               : i.answers[j] || "Skipped")}
                         </p>
                       ))}
-                      {kind === "project" && i.boards?.length > 0 && (
-                        <p>
-                          {i.boards.map((b) => b.name).join(" · ")}
-                          {i.published && (
-                            <>
-                              {" "}
-                              · <a href="/projects">Public projects</a>
-                            </>
+                      {kind === "project" && (
+                        <div className="pinBar">
+                          {i.boards?.map(
+                            (b, j) =>
+                              b.pinned && (
+                                <button
+                                  className="outline"
+                                  key={j}
+                                  onClick={() => startEdit(i, j, true)}
+                                >
+                                  <Fa name="table-columns" />
+                                  {b.name}
+                                </button>
+                              ),
                           )}
-                        </p>
+                          {items
+                            .filter(
+                              (x) =>
+                                i.pins?.includes(x.id) &&
+                                ["form", "document"].includes(x.kind),
+                            )
+                            .map((x) => (
+                              <button
+                                className="outline"
+                                key={x.id}
+                                onClick={() => startEdit(x)}
+                              >
+                                <Fa
+                                  name={
+                                    x.kind === "form"
+                                      ? "clipboard-list"
+                                      : "file-lines"
+                                  }
+                                />
+                                {x.title}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                      {kind === "project" && i.boards?.length > 0 && (
+                        <div className="projectBoards">
+                          {i.boards.map((b, j) => (
+                            <button
+                              key={j}
+                              className="outline"
+                              aria-label={"Open board " + b.name}
+                              onClick={() => startEdit(i, j, true)}
+                            >
+                              <Fa name="table-columns" />
+                              <span>{b.name}</span>
+                              <small>
+                                {b.tasks.length}{" "}
+                                {b.tasks.length === 1 ? "task" : "tasks"} ·{" "}
+                                {b.photos.length}{" "}
+                                {b.photos.length === 1 ? "photo" : "photos"}
+                              </small>
+                              <Fa name="expand" />
+                            </button>
+                          ))}
+                          {i.published && (
+                            <a href="/projects">Public projects</a>
+                          )}
+                        </div>
                       )}
                       {i.text && <p className="copy">{i.text}</p>}
                       <div className="row">
@@ -1021,8 +1313,11 @@ function Admin() {
                           (i.published ? (
                             <a
                               href={
-                                (kind === "form" ? "/survey/" : "/updates/") +
-                                i.id
+                                (kind === "page"
+                                  ? "/page/"
+                                  : kind === "form"
+                                    ? "/survey/"
+                                    : "/updates/") + i.id
                               }
                             >
                               View published page

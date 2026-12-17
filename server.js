@@ -1,3 +1,5 @@
+import { compress, extra, extraKinds, installStudio } from "./studio.js";
+import { writeFile } from "node:fs/promises";
 import { decodePlan } from "./space.js";
 import { expand, validQuestion, validAnswer } from "./questions.js";
 import { installBoards, publicProject } from "./boards.js";
@@ -51,7 +53,7 @@ app.use((req, res, next) => {
     return res.sendStatus(403);
   next();
 });
-app.use(express.json({ limit: "128kb" }));
+app.use(express.json({ limit: "2mb" }));
 const fail = (res, error = "Check the submitted fields.") =>
   res.status(400).json({ error });
 const valid = (v, n = 10000) =>
@@ -73,7 +75,7 @@ const wrongCodes = new Map();
 app.get("/api/public", (req, res) =>
   res.json(
     list(
-      "kind IN ('update','form','project') AND json_extract(body,'$.published')=1",
+      "kind IN ('update','form','project','page','site') AND json_extract(body,'$.published')=1",
     ).map((i) => (i.kind === "project" ? publicProject(i) : safeItem(i))),
   ),
 );
@@ -155,6 +157,7 @@ const authenticated = (req, res, next) =>
   sessions.get(token(req)) > Date.now()
     ? next()
     : res.status(401).json({ error: "Please sign in." });
+installStudio(app, db, authenticated, list);
 installBoards(app, db, get, save, authenticated);
 app.use("/api/admin", authenticated);
 // The NAS retains the private layout across container replacements.
@@ -199,9 +202,9 @@ app.post("/api/admin/logout", (req, res) => {
 app.post("/api/admin/save", (req, res) => {
   const { id, kind, title, text, questions, published } = req.body;
   if (
-    !["meeting", "update", "form"].includes(kind) ||
+    !["meeting", "update", "form", ...extraKinds].includes(kind) ||
     !valid(title, 160) ||
-    !valid(text, 30000) ||
+    (!extraKinds.includes(kind) && !valid(text, 30000)) ||
     (id && (typeof id !== "string" || get(id)?.kind !== kind))
   )
     return fail(res);
@@ -216,6 +219,8 @@ app.post("/api/admin/save", (req, res) => {
       res,
       "Check each question. Use distinct choices, valid selection limits and an increasing scale. Grids need at least two topics.",
     );
+  const props = extra(kind, req.body);
+  if (!props) return fail(res, "Check your fields, links and images.");
   let pinHash;
   if (kind === "form" && req.body.protect) {
     const pin = req.body.pin;
@@ -229,12 +234,15 @@ app.post("/api/admin/save", (req, res) => {
       kind,
       {
         title,
+        ...props,
         pinHash,
         text,
         questions: kind === "form" ? questions : undefined,
-        published: published === true,
+        published:
+          kind === "site" ||
+          (["update", "page", "form"].includes(kind) && published === true),
       },
-      id || undefined,
+      kind === "site" ? "site" : id || undefined,
     ),
   });
 });
@@ -243,10 +251,23 @@ app.post(
   multer({ dest: dir + "/files", limits: { fileSize: 25000000 } }).single(
     "file",
   ),
-  (req, res) => {
+  async (req, res) => {
     if (!req.file) return fail(res);
+    let title = req.file.originalname;
+    if (
+      req.file.mimetype.startsWith("image/") ||
+      /\.(jpe?g|gif|png|webp|heic|avif|tiff?)$/i.test(title)
+    ) {
+      try {
+        await writeFile(req.file.path, await compress(req.file.path, req));
+        title = title.replace(/\.[^.]+$/, "") + ".webp";
+      } catch {
+        unlinkSync(req.file.path);
+        return fail(res, "Unsupported image. Use JPEG, PNG, GIF or WebP.");
+      }
+    }
     save("file", {
-      title: req.file.originalname,
+      title,
       path: req.file.filename,
       text: String(req.body.folder || "General").slice(0, 100),
     });
