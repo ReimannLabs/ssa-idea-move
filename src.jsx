@@ -1,3 +1,4 @@
+import { Space } from "./Space.jsx";
 import { Boards, PublicProjects, projectForm } from "./Boards.jsx";
 import { Answer, Settings, schema } from "./Fields.jsx";
 import { Fa, Picker } from "./Icons.jsx";
@@ -651,6 +652,7 @@ function Public() {
 }
 const sections = {
   project: ["Projects", Folder],
+  space: ["New space", () => <Fa name="cube" />],
   meeting: ["Meetings", CalendarDays],
   file: ["Files", Files],
   update: ["Updates", Newspaper],
@@ -666,7 +668,9 @@ function Admin() {
 
   const [review, inspect] = useState(null);
   const [items, set] = useState(null),
-    [kind, select] = useState("project"),
+    [kind, select] = useState(
+      location.hash === "#new-space" ? "space" : "project",
+    ),
     [edit, open] = useState(null),
     [error, warn] = useState(""),
     [search, filter] = useState(""),
@@ -790,6 +794,11 @@ function Admin() {
                   className={key === kind ? "" : "outline"}
                   key={key}
                   onClick={() => {
+                    history.replaceState(
+                      null,
+                      "",
+                      key === "space" ? "#new-space" : location.pathname,
+                    );
                     select(key);
                     inspect(null);
                     open(null);
@@ -806,7 +815,9 @@ function Admin() {
             <section>
               <ErrorText error={error} />
               <p role="status">{notice}</p>
-              {review ? (
+              {kind === "space" ? (
+                <Space />
+              ) : review ? (
                 <Review
                   items={items}
                   initial={review}

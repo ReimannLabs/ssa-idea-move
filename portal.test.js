@@ -78,6 +78,10 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await home.goto(base + "/updates/" + slug);
     await home.getByText("Page unavailable").waitFor();
   }
+  assert.equal(
+    (await home.request.get(base + "/api/admin/space")).status(),
+    401,
+  );
   await home.close();
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
@@ -87,6 +91,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.goto(base + "/admin");
   await fill("password", password);
   await click("Sign in");
+  await click("New space");
+  await page.getByText("Or paste layout data").click();
+  await fill("code", "incorrect");
+  await click("Import layout");
+  await page.getByText("Check the layout file and try again.").waitFor();
+  assert.equal(
+    await (await page.request.get(base + "/api/admin/space")).json(),
+    null,
+  );
+  await click("Projects");
   await click("New project");
   await fill("title", "private");
   await fill("text", "internal");

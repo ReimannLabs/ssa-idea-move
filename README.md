@@ -48,3 +48,9 @@ Sign in at /admin and choose Surveys, then **Review data**. Responses also has a
 3. Select a chartable question, ranking position or grid row or **QR code only**. Written answers stay private. The display includes all submissions for the survey, including previous sessions. Use a new survey to start at zero. Keep choices short for TV viewing.
 4. Choose Fullscreen if supported. On your Apple device, open Control Center, choose Screen Mirroring and select the AirPlay receiver. Hide notifications and stop mirroring before switching back to private pages.
 5. Results refresh about every two seconds. If the survey closes, the session expires or the connection fails, the display hides results. Close the tab when finished.
+
+## New space
+
+Open **New space** in the coordinator sidebar or go to `/admin#new-space`. Import the private .layout file once. The file is compressed JSON, so treat it as a private drawing. The server stores the plan in SQLite on the NAS. Keep the file and backups outside the public repository.
+
+Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights persist between views. The plan works without WebGL. Dimensions, wall heights, materials and door swings are illustrative.

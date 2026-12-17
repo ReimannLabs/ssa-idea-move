@@ -1,0 +1,176 @@
+.space {
+  padding: 16px 0 32px;
+}
+.spaceHeading,
+.switcher,
+.studio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.spaceHeading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.space .spaceHeading h1 {
+  font:
+    650 clamp(26px, 3vw, 38px) "Roboto Slab Variable",
+    serif;
+  margin: 0;
+  color: #123e32;
+}
+.space .switcher {
+  background: #eef2f0;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.space button {
+  min-height: 39px;
+  background: white;
+  color: #194c3a;
+  box-shadow: none;
+  padding: 0 12px;
+  transform: none;
+  font-size: 14px;
+}
+.space .switcher button:not([aria-pressed="true"]) {
+  background: transparent;
+}
+.space button[aria-pressed="true"],
+.space button:hover {
+  background: #006044;
+  color: white;
+}
+.space .studio {
+  align-items: stretch;
+  border: 1px solid #d5e0db;
+  border-radius: 16px;
+  overflow: hidden;
+  gap: 0;
+}
+.scene {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  height: clamp(490px, 66vh, 740px);
+  background:
+    radial-gradient(#c9d8d4 0.75px, transparent 1px) 0 0/18px 18px,
+    #f5f8f7;
+  overflow: hidden;
+}
+.viewport,
+.floor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.roomTag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  color: #0a4939;
+  border-radius: 50%;
+  font: bold 13px/26px sans-serif;
+  width: 26px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 2px 7px #001c202a;
+}
+.roomTag.selected {
+  background: #005138;
+  color: white;
+}
+.space .tools {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: white;
+  border: 1px solid #dce4e0;
+  border-radius: 12px;
+}
+.space aside {
+  width: 214px;
+  padding: 22px 16px;
+}
+.space aside button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 6px;
+  border: 1px solid #dfe8e3;
+  min-height: 48px;
+}
+.space aside b {
+  font-size: 16px;
+  border-right: 1px solid #aec8bd;
+  padding-right: 12px;
+}
+.space aside h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.space p {
+  font-size: 14px;
+  color: #51695e;
+  line-height: 1.55;
+}
+.floor text {
+  text-anchor: middle;
+  fill: #123b32;
+}
+.floorRoom {
+  cursor: pointer;
+}
+.floorRoom:hover polygon {
+  stroke: #006647;
+  stroke-width: 0.6;
+}
+@media (max-width: 1000px) {
+  .studio {
+    flex-direction: column;
+  }
+  .scene {
+    flex: auto;
+    height: 480px;
+  }
+  .space aside {
+    width: auto;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .space aside button {
+    width: auto;
+    flex: auto;
+  }
+  .space aside p,
+  .space aside h2 {
+    width: 100%;
+    margin: 2px 0 8px;
+  }
+}
+@media (max-width: 560px) {
+  .space aside {
+    padding: 12px;
+  }
+  .space aside button {
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .space aside b {
+    padding-right: 6px;
+  }
+  .scene:has(.viewport) {
+    height: 350px;
+  }
+  .space .switcher button {
+    padding: 0 8px;
+  }
+}

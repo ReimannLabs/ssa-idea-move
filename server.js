@@ -1,3 +1,4 @@
+import { decodePlan } from "./space.js";
 import { expand, validQuestion, validAnswer } from "./questions.js";
 import { installBoards, publicProject } from "./boards.js";
 import { scryptSync } from "node:crypto";
@@ -156,6 +157,29 @@ const authenticated = (req, res, next) =>
     : res.status(401).json({ error: "Please sign in." });
 installBoards(app, db, get, save, authenticated);
 app.use("/api/admin", authenticated);
+// The NAS retains the private layout across container replacements.
+db.exec(
+  "CREATE TABLE IF NOT EXISTS layout (id INTEGER PRIMARY KEY, plan TEXT NOT NULL)",
+);
+app.get("/api/admin/space", (req, res) => {
+  const row = db.prepare("SELECT plan FROM layout WHERE id=1").get();
+  res.json(row ? JSON.parse(row.plan) : null);
+});
+app.post("/api/admin/space", limit(8), (req, res) => {
+  let plan;
+  try {
+    plan = decodePlan(req.body.code);
+  } catch {
+    return fail(res, "Check the layout file and try again.");
+  }
+  if (
+    !db
+      .prepare("INSERT OR IGNORE INTO layout VALUES(1,?)")
+      .run(JSON.stringify(plan)).changes
+  )
+    return fail(res, "A layout is already saved. Refresh to view it.");
+  res.json(plan);
+});
 app.get("/api/admin/live/:id", (req, res) => {
   const record = get(req.params.id);
   const form = record?.kind === "form" && JSON.parse(record.body);
