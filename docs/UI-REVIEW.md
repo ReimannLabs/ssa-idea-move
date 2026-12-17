@@ -4,11 +4,11 @@
 
 These are full-page Chromium screenshots of the current build at 1366 px and 390 px wide. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
 
-For feedback, use the screen number and the change you picture. For example, “01 — make the campus smaller and put the latest update above the fold.”
+For feedback, use the screen number and the change you picture. For example, “01 — reduce the hero height and put the latest update above the fold.”
 
 ## Public pages
 
-Does the illustration feel like DCE Idea School? When you land here, which should stand out first, move news or the invitation to participate?
+The slideshow changes every six seconds. Use Play or Pause in the lower corner to control it. When you land here, which should stand out first, move news or the invitation to participate?
 
 ### 01 · Home
 
@@ -42,11 +42,17 @@ The short form asks for one written response.
 
 ### 06 · Custom survey
 
-Two required questions show the spacing and reading order.
+The first question shows a section name and progress.
 
 ![Custom survey](ui/survey.png)
 
-### 07 · Submission confirmation
+### 07 · Single-choice question
+
+Students can go back and change their answers before submitting.
+
+![Single-choice question](ui/choice.png)
+
+### 08 · Submission confirmation
 
 Both student forms use this confirmation screen.
 
@@ -56,77 +62,77 @@ Both student forms use this confirmation screen.
 
 The six sections share the same /admin route. As you scan the lists, consider what you would want visible during a meeting and what could wait until you open an item.
 
-### 08 · Coordinator sign-in
+### 09 · Coordinator sign-in
 
 ![Password sign-in](ui/login.png)
 
-### 09 · Projects
+### 10 · Projects
 
 The default workspace after sign-in.
 
 ![Projects](ui/projects-list.png)
 
-### 10 · Project editor
+### 11 · Project editor
 
 Review project details and next steps in one text field.
 
 ![Project editor](ui/projects-edit.png)
 
-### 11 · Meetings
+### 12 · Meetings
 
 Search meeting titles and notes.
 
 ![Meetings](ui/meetings-list.png)
 
-### 12 · Meeting preparation
+### 13 · Meeting preparation
 
 The date is part of the title. The agenda and notes share a field.
 
 ![Meeting preparation](ui/meetings-edit.png)
 
-### 13 · Files
+### 14 · Files
 
 Library labels appear below filenames.
 
 ![Files](ui/files-list.png)
 
-### 14 · File upload
+### 15 · File upload
 
 Assign a library name and select a local file.
 
 ![File upload](ui/files-edit.png)
 
-### 15 · Updates
+### 16 · Updates
 
 Compare a published article with a private draft.
 
 ![Updates](ui/updates-list.png)
 
-### 16 · Update editor
+### 17 · Update editor
 
 The publication checkbox controls whether students can read this article.
 
 ![Update editor](ui/updates-edit.png)
 
-### 17 · Surveys
+### 18 · Surveys
 
 The published page link opens the student view.
 
 ![Surveys](ui/surveys-list.png)
 
-### 18 · Survey builder
+### 19 · Survey builder
 
-Each line in the questions field becomes a required text response.
+Questions have editable section names, formats, order and required status.
 
 ![Survey builder](ui/surveys-edit.png)
 
-### 19 · Responses
+### 20 · Responses
 
 Survey answers, permanent feedback and an imported record appear together.
 
 ![Responses](ui/responses-list.png)
 
-### 20 · CSV import
+### 21 · CSV import
 
 The first row supplies the questions for imported responses.
 
@@ -134,7 +140,7 @@ The first row supplies the questions for imported responses.
 
 ## Phone layouts
 
-The same screens at 390 px wide. Check the order of the home page sections, the size of the writing areas and how the six coordinator tabs wrap.
+The same screens at 390 px wide. Check the order of the home page sections, the size of the writing areas and the compact coordinator sidebar.
 
 | HOME | SURVEYS |
 | --- | --- |
