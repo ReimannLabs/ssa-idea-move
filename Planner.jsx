@@ -1,3 +1,4 @@
+import { placement } from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
 import { catalog, parts } from "./furniture.js";
 const base = "/api/admin/designs";
@@ -20,6 +21,8 @@ async function request(path = base, body) {
 }
 const empty = { name: "", objects: [], colors: {} };
 export function usePlan(shared) {
+  const [grid, setGrid] = useState(shared ? 0 : 1),
+    [walls, setWalls] = useState(!shared);
   const [plan, set] = useState(shared || empty),
     [list, reload] = useState([]),
     [error, warn] = useState(""),
@@ -87,6 +90,14 @@ export function usePlan(shared) {
     });
   }
   return {
+    grid,
+    setGrid,
+    walls,
+    setWalls,
+    move(i, point, data, free) {
+      const o = plan.objects[i];
+      if (o) update(i, placement(o, point, data, { grid, walls }, free));
+    },
     plan,
     list,
     error,
@@ -180,13 +191,20 @@ export function Arrange({ state, data, active }) {
         walls.find((w) => w.key === key && w.l >= 5) ||
         walls.find((w) => w.l >= 5);
       if (!s) return;
-      item = {
-        ...item,
-        x: s.x + (s.u * s.l) / 2 - s.v * 0.59,
-        z: s.z + (s.v * s.l) / 2 + s.u * 0.59,
-        angle: (Math.atan2(s.v, s.u) * 180) / Math.PI,
+      const midpoint = {
+        x: s.x + (s.u * s.l) / 2 - s.v * 0.5,
+        z: s.z + (s.v * s.l) / 2 + s.u * 0.5,
       };
-    }
+      Object.assign(
+        item,
+        placement(
+          item,
+          midpoint,
+          { ...data, segments: [s] },
+          { grid: state.grid, walls: true },
+        ),
+      );
+    } else Object.assign(item, placement(item, item, data, state));
     change({ objects: [...objects, item] });
     pick(objects.length);
   }
@@ -260,7 +278,7 @@ export function Arrange({ state, data, active }) {
                   {k === "angle" ? "Angle °" : k === "x" ? "X (ft)" : "Y (ft)"}
                   <input
                     type="number"
-                    step={k === "angle" ? 15 : 0.25}
+                    step={k === "angle" ? 15 : state.grid || 0.01}
                     value={+o[k].toFixed(2)}
                     onChange={(e) =>
                       update(selected, {
@@ -323,20 +341,36 @@ export function Symbols({ state, data, readOnly }) {
         transform={`translate(${o.x} ${o.z}) rotate(${o.angle})`}
         onPointerDown={(e) => {
           if (readOnly) return;
+          if (e.button !== 0) return;
+          const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+            e.currentTarget.ownerSVGElement.getScreenCTM().inverse(),
+          );
           state.pick(i);
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = i;
+          drag.current = {
+            i,
+            dx: o.x - point.x,
+            dz: o.z - point.y,
+            pointer: e.pointerId,
+          };
         }}
         onLostPointerCapture={() => (drag.current = null)}
         onPointerMove={(e) => {
-          if (readOnly || drag.current !== i) return;
+          if (
+            readOnly ||
+            drag.current?.i !== i ||
+            drag.current.pointer !== e.pointerId
+          )
+            return;
           const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
             e.currentTarget.ownerSVGElement.getScreenCTM().inverse(),
           );
-          state.update(i, {
-            x: Math.min(data.width, Math.max(0, Math.round(p.x * 4) / 4)),
-            z: Math.min(data.depth, Math.max(0, Math.round(p.y * 4) / 4)),
-          });
+          state.move(
+            i,
+            { x: p.x + drag.current.dx, z: p.y + drag.current.dz },
+            data,
+            e.altKey,
+          );
         }}
       >
         <title>{name}</title>
@@ -372,4 +406,43 @@ export function Symbols({ state, data, readOnly }) {
       </g>
     );
   });
+}
+
+export function SnapTools({ state, data }) {
+  const item = state.plan.objects[state.selected];
+  return (
+    <div className="snapTools">
+      <label>
+        Grid
+        <select
+          aria-label="Grid spacing"
+          value={state.grid}
+          onChange={(e) => state.setGrid(+e.target.value)}
+        >
+          <option value="0">Off</option>
+          <option value="0.25">3 in</option>
+          <option value="0.5">6 in</option>
+          <option value="1">1 ft</option>
+          <option value="2">2 ft</option>
+        </select>
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={state.walls}
+          onChange={(e) => state.setWalls(e.target.checked)}
+        />{" "}
+        Snap to walls
+      </label>
+      {item && (
+        <button
+          disabled={!state.grid && !state.walls}
+          onClick={() => state.move(state.selected, item, data, false)}
+        >
+          Snap selected
+        </button>
+      )}
+      <small>Hold Alt while dragging for free placement.</small>
+    </div>
+  );
 }

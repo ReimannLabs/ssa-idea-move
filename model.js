@@ -3,7 +3,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export function mount(host, data, fallback) {
+export function mount(host, data, fallback, editor) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -47,6 +47,7 @@ export function mount(host, data, fallback) {
     scene.add(m);
     return m;
   }
+  const overlays = [];
   function slab(points, color) {
     const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)));
     const geo = new T.ExtrudeGeometry(shape, {
@@ -55,6 +56,16 @@ export function mount(host, data, fallback) {
     })
       .rotateX(-Math.PI / 2)
       .translate(0, -1.22, 0);
+    if (editor) {
+      const overlay = new T.Mesh(
+        new T.ShapeGeometry(shape).rotateX(-Math.PI / 2),
+        new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+      );
+      overlay.position.y = 0.012;
+      overlay.visible = false;
+      overlays.push(overlay);
+      scene.add(overlay);
+    }
     return mesh(geo, color);
   }
   slab(data.hall, 0xd9c6a5);
@@ -158,29 +169,130 @@ export function mount(host, data, fallback) {
   observer.observe(host);
   controls.addEventListener("change", draw);
   resize();
+  const ray = new T.Raycaster();
+  let dragging, texture;
+  function aim(e) {
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(
+      {
+        x: (2 * (e.clientX - rect.left)) / rect.width - 1,
+        y: 1 - (2 * (e.clientY - rect.top)) / rect.height,
+      },
+      camera,
+    );
+  }
+  function down(e) {
+    if (e.button !== 0 || dragging || !e.isPrimary) return;
+    aim(e);
+    const hit = ray
+      .intersectObjects(scene.children, true)
+      .find((h) => !overlays.includes(h.object));
+    const i = hit?.object.userData.index;
+    if (i == null) return;
+    const item = editor.current.plan.objects[i];
+    e.stopImmediatePropagation();
+    canvas.setPointerCapture(e.pointerId);
+    controls.enabled = false;
+    editor.current.pick(i);
+    dragging = {
+      i,
+      pointer: e.pointerId,
+      dx: item.x - hit.point.x,
+      dz: item.z - hit.point.z,
+      plane: new T.Plane(new T.Vector3(0, 1, 0), -hit.point.y),
+    };
+    canvas.style.cursor = "grabbing";
+  }
+  function move(e) {
+    if (!dragging || dragging.pointer !== e.pointerId) return;
+    aim(e);
+    const hit = ray.ray.intersectPlane(dragging.plane, new T.Vector3());
+    if (hit)
+      editor.current.move(
+        dragging.i,
+        { x: hit.x + dragging.dx, z: hit.z + dragging.dz },
+        data,
+        e.altKey,
+      );
+  }
+  function release(e) {
+    if (dragging?.pointer !== e.pointerId) return;
+    dragging = null;
+    controls.enabled = true;
+    canvas.style.cursor = "";
+  }
+  const listeners = {
+    pointerdown: down,
+    pointermove: move,
+    pointercancel: release,
+    pointerup: release,
+    lostpointercapture: release,
+  };
+  if (editor)
+    for (const [event, handler] of Object.entries(listeners))
+      canvas.addEventListener(event, handler, true);
+  function discard(group) {
+    scene.remove(group);
+    for (const m of group.children) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  }
   return {
+    grid(step) {
+      if (!editor) return;
+      if (step && !texture) {
+        const tile = document.createElement("canvas");
+        tile.width = tile.height = 64;
+        const ctx = tile.getContext("2d");
+        ctx.fillStyle = "#215341";
+        ctx.fillRect(0, 0, 64, 3);
+        ctx.fillRect(0, 0, 3, 64);
+        texture = new T.CanvasTexture(tile);
+        texture.wrapS = texture.wrapT = T.RepeatWrapping;
+        texture.anisotropy = Math.min(
+          4,
+          renderer.capabilities.getMaxAnisotropy(),
+        );
+      }
+      if (step) texture.repeat.set(1 / step, 1 / step);
+      for (const surface of overlays) {
+        surface.visible = !!step;
+        surface.material.map = texture;
+        surface.material.opacity = 0.48;
+        surface.material.needsUpdate = true;
+      }
+      draw();
+    },
     furnish({ objects, colors }) {
       for (const { finish, room, key } of paint)
         finish.material.color.set(colors[key] || colors[room] || 0xf9f6e8);
-      for (const m of furniture.splice(0)) {
-        scene.remove(m);
-        m.geometry.dispose();
-        m.material.dispose();
-      }
-      const batches = new Map();
-      for (const o of objects)
-        for (const { x, y, z, c, a, b, h } of parts(o)) {
-          const g = new T.BoxGeometry(a, h, b)
-            .translate(x, y + h / 2, z)
-            .rotateY((-o.angle * Math.PI) / 180)
-            .translate(o.x, 0, o.z);
-          if (!batches.has(c)) batches.set(c, []);
-          batches.get(c).push(g);
+      for (const group of furniture.splice(objects.length)) discard(group);
+      objects.forEach((o, i) => {
+        let group = furniture[i];
+        const key = o.kind + o.color;
+        if (!group || group.name !== key) {
+          if (group) discard(group);
+          group = new T.Group();
+          group.name = key;
+          scene.add(group);
+          furniture[i] = group;
+          const batches = new Map();
+          for (const { x, y, z, c, a, b, h } of parts(o)) {
+            const g = new T.BoxGeometry(a, h, b).translate(x, y + h / 2, z);
+            if (!batches.has(c)) batches.set(c, []);
+            batches.get(c).push(g);
+          }
+          for (const [color, geos] of batches) {
+            const m = mesh(mergeGeometries(geos), color);
+            m.userData.index = i;
+            group.add(m);
+            geos.forEach((g) => g.dispose());
+          }
         }
-      for (const [color, parts] of batches) {
-        furniture.push(mesh(mergeGeometries(parts), color));
-        parts.forEach((p) => p.dispose());
-      }
+        group.rotation.y = (-o.angle * Math.PI) / 180;
+        group.position.set(o.x, 0, o.z);
+      });
       for (const m of Object.values(floors))
         m.userData.badge.hidden = !!objects.length;
       draw();
@@ -206,6 +318,10 @@ export function mount(host, data, fallback) {
       draw();
     },
     dispose() {
+      if (editor)
+        for (const [event, handler] of Object.entries(listeners))
+          canvas.removeEventListener(event, handler, true);
+      texture?.dispose();
       observer.disconnect();
       controls.dispose();
       canvas.removeEventListener("webglcontextlost", fallback);

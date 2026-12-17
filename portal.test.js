@@ -405,6 +405,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByText("View published page").waitFor();
   assert.equal((await fetch(mediaUrl)).status, 200);
   await student.reload();
+  await student.getByRole("link", { name: "Our timeline" }).first().waitFor();
   assert.equal(
     await student.getByRole("link", { name: "Our timeline" }).count(),
     2,

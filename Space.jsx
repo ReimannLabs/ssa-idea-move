@@ -1,5 +1,5 @@
 import { catalog } from "./furniture.js";
-import { usePlan, Versions, Arrange, Symbols } from "./Planner.jsx";
+import { usePlan, SnapTools, Versions, Arrange, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
 import { Fa } from "./Icons.jsx";
 import "./space.css";
@@ -97,6 +97,33 @@ function Plan({ data, active, select, state, readOnly }) {
           )}
         </g>
       ))}
+      {state.grid > 0 && (
+        <g pointerEvents="none">
+          <defs>
+            <pattern
+              id="placement-grid"
+              width={state.grid}
+              height={state.grid}
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d={`M0 ${state.grid}V0H${state.grid}`}
+                fill="none"
+                stroke="#23634e"
+                strokeOpacity=".45"
+                strokeWidth={Math.min(0.07, state.grid * 0.1)}
+              />
+            </pattern>
+          </defs>
+          {[data.hall, ...data.rooms.map((r) => r[3])].map((points, i) => (
+            <polygon
+              key={i}
+              points={points.join(" ")}
+              fill="url(#placement-grid)"
+            />
+          ))}
+        </g>
+      )}
       {data.segments.map(({ x, z, u, v, l, type, key, room }, i) => (
         <g
           key={i}
@@ -174,9 +201,15 @@ export function Space({ shared }) {
     import("./model.js")
       .then(({ mount }) => {
         if (!disposed) {
-          viewer.current = mount(frame.current, data, fallback);
+          viewer.current = mount(
+            frame.current,
+            data,
+            fallback,
+            shared ? null : latest,
+          );
           viewer.current.highlight(active);
           viewer.current.furnish(latest.current.plan);
+          viewer.current.grid(latest.current.grid);
           loaded(true);
         }
       })
@@ -188,6 +221,9 @@ export function Space({ shared }) {
       loaded(false);
     };
   }, [mode, data]);
+  useEffect(() => {
+    viewer.current?.grid(state.grid);
+  }, [state.grid]);
   useEffect(() => viewer.current?.highlight(active), [active]);
   useEffect(() => {
     viewer.current?.furnish(state.plan);
@@ -256,7 +292,12 @@ export function Space({ shared }) {
         </div>
       </div>
       {notice && <p role="status">{notice}</p>}
-      {data && !shared && <Versions state={state} />}
+      {data && !shared && (
+        <>
+          <Versions state={state} />
+          <SnapTools state={state} data={data} />
+        </>
+      )}
       {data ? (
         <div className="studio">
           <div className="scene">
@@ -308,7 +349,9 @@ export function Space({ shared }) {
             ))}
             <p>
               {mode === "3D"
-                ? "Drag to rotate. Pinch to zoom or use the controls."
+                ? shared
+                  ? "Drag to rotate. Pinch to zoom."
+                  : "Drag furniture to move it. Drag empty space to rotate."
                 : shared
                   ? "Blue lines mark windows."
                   : "Drag furniture to move it. Gold dots show ceiling power."}

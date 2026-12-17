@@ -75,3 +75,7 @@ In **New space**, select a room and change a single wall or all its walls. Add f
 ## Usage and policies
 
 Site settings reports 30 UTC days starting at installation. Public page loads and the admin route report visible time at 30-second intervals and when hidden. Counts include repeat loads and can miss blocked scripts or closed tabs. Request counts include API calls, assets and errors reaching the app. Storage measures the app data directory files and uploaded files, excluding snapshots and backups. Daily samples update hourly and on dashboard loads. No analytics cookies, visitor IDs, IPs, form text or query strings are stored by these metrics. Review /privacy and /terms with the school against actual hosting practices, consent, retention, exports and access.
+
+### Furniture placement
+
+Drag an item in either view. In 3D, drag empty space to orbit. Set **Grid** to 3 inches, 6 inches, 1 foot (default), 2 feet or Off. **Snap to walls** aligns the back of the item with a nearby solid wall long enough to fit it. Wall contact takes priority over grid spacing. Hold Alt during a drag to bypass both guides. For exact placement, edit coordinates directly. **Snap selected** reapplies the guides to one item. Changing guides leaves existing furniture in place. Save a version to keep the positions. Public views hide the guides and disable editing.
