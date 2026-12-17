@@ -1,6 +1,6 @@
 # DCE Idea School · Move Hub design review
 
-[Motion previews](#motion-previews) · [Public pages](#public-pages) · [Coordinator workspace](#coordinator-workspace) · [Phone layouts](#phone-layouts)
+[Survey results and live view](#survey-results-and-live-view) · [Motion previews](#motion-previews) · [Public pages](#public-pages) · [Coordinator workspace](#coordinator-workspace) · [Phone layouts](#phone-layouts)
 
 These are full-page Chromium screenshots of the current build at 1366 px and 390 px wide. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
 
@@ -174,3 +174,30 @@ The same screens at 390 px wide. Check the order of the home page sections, the 
 | --- | --- |
 | ![Mobile projects](ui/phone-projects.png) | ![Mobile responses](ui/phone-responses.png) |
 
+
+
+## Survey results and live view
+
+### 22 · Charts
+
+Choose **Review data** from Surveys or Responses. This example uses eight sample submissions.
+
+![A bar chart showing the number and percentage of votes for each option](ui/charts.png)
+
+### 23 · Response table and CSV export
+
+Each row represents one submission. Export CSV includes all the written answers in the selected survey or import. Check for personal information before sharing the file.
+
+![Private table with answers to both questions](ui/table.png)
+
+### 24 · Live view
+
+Open **Live view** on a published survey and pick a question from the menu. Mirror the presentation tab to the TV using AirPlay. The chart updates every two seconds. Written answers stay off the screen.
+
+The QR code in this screenshot points to the local test server. Open the deployed site for a code students can scan.
+
+![Live results with the student survey QR code](ui/live.png)
+
+| Review on a phone | Live view on a phone |
+| --- | --- |
+| ![Survey results](ui/phone-charts.png) | ![Chart and QR code](ui/phone-live.png) |
