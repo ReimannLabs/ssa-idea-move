@@ -198,6 +198,141 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await student.getByText("Room plans").waitFor();
     assert.equal(await student.locator(".card").count(), 1);
   }
+  await click("Projects");
+  await click("Edit");
+  await fill("title", "Classroom layout");
+  await click("Add board");
+  await page.getByLabel("Board name").fill("Furniture");
+  await page.getByText("Add task").first().click();
+  await page.getByLabel("Task title", { exact: true }).fill("Measure desks");
+  await page.getByLabel("Private notes").fill("Confidential measurements");
+  await page.getByLabel("Status of Measure desks").selectOption("1");
+  await page.setInputFiles("input[type=file]", "public/hero/1.jpg");
+  await page.getByLabel("Photo caption").fill("Project materials");
+  await page.getByLabel("Publish task titles").check();
+  await click("Add board");
+  await page.getByLabel("Board name").fill("Private logistics");
+  await click("Save");
+  await page.getByText("Project saved").waitFor();
+  const published = async () => (await fetch(base + "/api/public")).json();
+  const project = (await published()).find((i) => i.kind === "project");
+  assert.equal(project.boards.length, 1);
+  assert.equal(project.boards[0].tasks[0].status, 1);
+  assert.ok(!JSON.stringify(project).includes("Confidential"));
+  const all = async () => (await page.request.get(base + "/api/admin")).json();
+  const photo = (await all()).find((i) => i.kind === "project").boards[0]
+    .photos[0].id;
+  assert.equal((await fetch(base + "/api/photo/" + photo)).status, 404);
+  await click("Edit");
+  await page.getByLabel("Publish this gallery").check();
+  await click("Save");
+  await page.getByText("Project saved").waitFor();
+  await page.getByText("Edit", { exact: true }).waitFor();
+  assert.equal((await fetch(base + "/api/photo/" + photo)).status, 200);
+  await student.goto(base + "/projects");
+  await student.getByText("Measure desks").waitFor();
+  assert.equal(await student.getByText("Private logistics").count(), 0);
+  await click("Surveys");
+  await click("New survey");
+  await fill("title", "Classroom priorities");
+  await fill("text", "Help plan the new space.");
+  await page.locator("[name=protect]").check();
+  await fill("pin", "0123");
+  for (const [i, type] of ["scale", "multi", "rank", "grid"].entries()) {
+    if (i) await click("Add question");
+    const field = page.locator("fieldset").last();
+    await field
+      .getByLabel("Question text")
+      .fill(
+        [
+          "How important is quiet space?",
+          "Choose up to two supplies",
+          "Rank the spaces",
+          "Rate each room",
+        ][i],
+      );
+    await field.getByLabel("Answer format").selectOption(type);
+    if (!i) {
+      await field.locator("summary").click();
+      await field.getByLabel("Search icons").fill("star");
+      await field.getByRole("button", { name: "star", exact: true }).click();
+    } else
+      await field
+        .locator("textarea")
+        .last()
+        .fill(
+          [
+            "",
+            "Paper\nMarkers\nTape",
+            "Studio\nLab\nLibrary",
+            "Good\nFair\nPoor",
+          ][i],
+        );
+    if (type === "grid") await field.getByLabel(/Topics/).fill("Lab\nStudio");
+  }
+  await page.locator("[name=published]").check();
+  await click("Save");
+  await page.getByText("Published", { exact: true }).waitFor();
+  const form = (await published()).find(
+    (i) => i.title === "Classroom priorities",
+  );
+  assert.equal(form.requiresCode, true);
+  assert.ok(!JSON.stringify(form).includes("0123") && !form.pinHash);
+  student.setDefaultTimeout(6000);
+  await student.setViewportSize({ width: 390, height: 844 });
+  await student.goto(base + "/survey/" + form.id);
+  const press = (name) =>
+    student.getByRole("button", { name, exact: true }).click();
+  await student.locator(".fa-star").waitFor();
+  await press("8");
+  await press("Next");
+  await student.getByLabel("Paper").check();
+  await student.getByLabel("Tape").check();
+  assert.ok(await student.getByLabel("Markers").isDisabled());
+  await press("Next");
+  await press("Move Lab up");
+  await press("Next");
+  await student.getByLabel("Lab / Good").check();
+  await student.getByLabel("Studio / Fair").check();
+  const code = student.getByLabel("Four-digit survey code");
+  await code.fill("1111");
+  await press("Submit response");
+  await student.getByText(/Incorrect survey code/).waitFor();
+  await code.fill("0123");
+  await press("Submit response");
+  await student.getByText("Thank you!").waitFor();
+  const stored = (await all()).filter((i) => i.formId === form.id);
+  assert.equal(stored.length, 1);
+  assert.deepEqual(stored[0].answers, [
+    "8",
+    ["Paper", "Tape"],
+    "Lab",
+    "Studio",
+    "Library",
+    "Good",
+    "Fair",
+  ]);
+  const charts = (
+    await (await page.request.get(base + "/api/admin/live/" + form.id)).json()
+  ).charts;
+  assert.equal(charts.length, 7);
+  assert.deepEqual(
+    charts[1].bars.map((b) => b.count),
+    [1, 0, 1],
+  );
+  await page
+    .locator("article")
+    .filter({ hasText: form.title })
+    .getByText("Review data")
+    .click();
+  await page.locator("progress").first().waitFor();
+  await click("Response table");
+  await page.getByText("Paper; Tape").waitFor();
+  page.once("dialog", (d) => d.accept());
+  await click("Delete response");
+  await page.getByText("Response deleted").waitFor();
+  assert.ok(!(await all()).some((i) => i.formId === form.id));
+
   await click("Sign out");
   await page.getByText("Coordinator sign in").waitFor();
 });

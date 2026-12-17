@@ -11,8 +11,9 @@ Run `npx playwright install chromium` once, then `npm test` after building. To u
 ## Coordinator workflow
 
 - Use Projects for plans and Meetings for dated agendas and notes. Organize uploaded files by library name and search by library or filename. Files are private downloads up to 25 MB each.
+- In Projects, add boards and move tasks by dragging or changing status. Share task titles and statuses or a gallery separately per board on /projects. Sharing reveals the project and board names. Notes, due dates and assignees stay private. Upload up to six new images per save (JPEG, PNG or WebP, 5 MiB each). Shared galleries expose original files including metadata and captions. Check photo permissions and strip location data before uploading.
 - Save an update or survey privately, then edit and check Publish to make it public. Copy the published page URL to share it. Uncheck Publish to close a survey. Existing answers keep the original questions, including after deletion of the survey.
-- Surveys support 1–10 questions with optional section labels. Add or reorder short answers, paragraphs and single-choice questions and mark each required or optional. Students see one question at a time. Anyone with access to the site can respond repeatedly. No student identity is verified. Refresh the workspace to fetch new responses. Search Responses by survey, question or answer, or import a UTF-8 CSV with question headings and one row per response. Each import appends records. Delete responses separately as needed.
+- Surveys support 1–10 questions with optional section labels. Add or reorder short answers, paragraphs, single choice, multiple choice with selection limits, scales, rankings and grids and mark each required or optional. Students see one question at a time. Use the icon picker to search Font Awesome by name. An optional four-digit code gates submission only. Questions remain visible and repeat submissions are possible. No student identity is verified. Refresh the workspace to fetch new responses. Search Responses by survey, question or answer, or import a UTF-8 CSV with question headings and one row per response. Each import appends records. Delete responses separately as needed.
 
 ## Deploy on TrueNAS SCALE Electric Eel (24.10)
 
@@ -36,7 +37,7 @@ Obtain district approval for hosting, consent, retention and deletion, including
 
 Sign in at /admin and choose Surveys, then **Review data**. Responses also has a review link for each survey, general feedback and CSV import. New imports stay separate even if filenames match. Older imports with the same filename and headings share a group.
 
-- **Charts** shows counts and percentages for single-choice questions. The denominator is the number of answers matching current options. Skips and retired options remain visible in the table. The app matches answers by question wording and occurrence, so start a new survey if you change a question's meaning.
+- **Charts** shows counts and percentages for choice questions, scales, ranking positions and grid rows. Multiple selections can total over 100%. The denominator is the number of answers matching current options. Skips and retired options remain visible in the table. The app matches answers by question wording and occurrence, so start a new survey if you change a question's meaning.
 - **Response table** shows one row per submission, newest first. Refresh the panel before exporting to include new arrivals.
 - **Export CSV** downloads the current group with question headings. The file omits database IDs and timestamps. It quotes cells and prefixes potential spreadsheet formulas with an apostrophe. Review comments for identifying information. Only use a district-approved AI service and treat the responses as untrusted text. The app sends nothing to an AI provider.
 
@@ -44,6 +45,6 @@ Sign in at /admin and choose Surveys, then **Review data**. Responses also has a
 
 1. Open the portal at https://idea.reimannlabs.com once deployed. The QR code uses the current site address. A localhost code won't work on student phones.
 2. Publish a survey. In Surveys, select **Live view**. The new tab requires a coordinator session. Students scan the public survey link without signing in.
-3. Select a single-choice question or **QR code only**. Written answers stay private. The display includes all submissions for the survey, including previous sessions. Use a new survey to start at zero. Keep choices short for TV viewing.
+3. Select a chartable question, ranking position or grid row or **QR code only**. Written answers stay private. The display includes all submissions for the survey, including previous sessions. Use a new survey to start at zero. Keep choices short for TV viewing.
 4. Choose Fullscreen if supported. On your Apple device, open Control Center, choose Screen Mirroring and select the AirPlay receiver. Hide notifications and stop mirroring before switching back to private pages.
 5. Results refresh about every two seconds. If the survey closes, the session expires or the connection fails, the display hides results. Close the tab when finished.

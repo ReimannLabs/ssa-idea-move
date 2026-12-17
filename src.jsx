@@ -1,3 +1,7 @@
+import { Boards, PublicProjects, projectForm } from "./Boards.jsx";
+import { Answer, Settings, schema } from "./Fields.jsx";
+import { Fa, Picker } from "./Icons.jsx";
+import { validAnswer } from "./questions.js";
 import { Review, LiveLink, Live, groupId } from "./SurveyReview.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -31,7 +35,7 @@ import {
   LogOut,
   Send,
   Trash2,
-} from "lucide-react";
+} from "./Icons.jsx";
 
 async function api(path, body, method) {
   const file = body instanceof FormData;
@@ -59,7 +63,7 @@ const date = (t) =>
     day: "numeric",
     year: "numeric",
   });
-function Header({ path }) {
+function Header({ path, projects }) {
   const active = path.startsWith("/updates/")
     ? "/updates"
     : path.startsWith("/survey/")
@@ -69,16 +73,14 @@ function Header({ path }) {
     <header>
       <div className="wrap bar">
         <a className="logo" href="/">
-          <b>
-            <MountainSnow size={28} />
-          </b>
-          DCE Idea School
+          <img src="/idea.webp" alt="DCE Idea School" />
         </a>
         <nav>
           {[
             ["/", "Home"],
             ["/updates", "Updates"],
             ["/surveys", "Surveys"],
+            ...(projects.length ? [["/projects", "Projects"]] : []),
           ].map(([link, label]) => (
             <a
               key={link}
@@ -115,15 +117,15 @@ function Cards({ items, form = false }) {
           <Icon size={25} />
         </span>
         <div>
-          <small>
-            {i.id === "feedback"
-              ? "Always open"
-              : form
-                ? i.questions.length +
+          {form && (
+            <small>
+              {i.id === "feedback"
+                ? "Always open"
+                : i.questions.length +
                   " question" +
-                  (i.questions.length === 1 ? "" : "s")
-                : "Update"}
-          </small>
+                  (i.questions.length === 1 ? "" : "s")}
+            </small>
+          )}
           {i.created && <time>{date(i.created)}</time>}
           <h3>{i.title}</h3>
           <p>{i.text.split("\n")[0]}</p>
@@ -213,7 +215,8 @@ const question = (q) =>
   typeof q === "string"
     ? { label: q, type: "long", required: true, section: "" }
     : q;
-function Builder({ initial }) {
+function Builder({ initial, locked }) {
+  const [protect, toggle] = useState(!!locked);
   const [rows, set] = useState(() => (initial || [""]).map(question));
   const change = (i, patch) =>
     set(rows.map((q, j) => (i === j ? { ...q, ...patch } : q)));
@@ -224,22 +227,32 @@ function Builder({ initial }) {
   }
   return (
     <>
+      <label>
+        <input
+          type="checkbox"
+          name="protect"
+          checked={protect}
+          onChange={(e) => toggle(e.target.checked)}
+        />{" "}
+        Require a four-digit code to submit
+      </label>
+      {protect && (
+        <label>
+          {locked ? "Replace code (leave blank to keep it)" : "Survey code"}
+          <input
+            name="pin"
+            autoComplete="off"
+            required={!locked}
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            maxLength={4}
+          />
+        </label>
+      )}
       <input
         type="hidden"
         name="schema"
-        value={JSON.stringify(
-          rows.map((q) => ({
-            ...q,
-            options:
-              q.type === "choice"
-                ? q.options
-                    ?.split("\n")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .join("\n")
-                : undefined,
-          })),
-        )}
+        value={JSON.stringify(rows.map(schema))}
       />
       {rows.map((q, i) => (
         <fieldset key={i}>
@@ -270,19 +283,14 @@ function Builder({ initial }) {
               <option value="long">Paragraph</option>
               <option value="short">Short answer</option>
               <option value="choice">Single choice</option>
+              <option value="multi">Multiple choice</option>
+              <option value="scale">Number scale</option>
+              <option value="rank">Rank items</option>
+              <option value="grid">Grid</option>
             </select>
           </label>
-          {q.type === "choice" && (
-            <label>
-              Choices (at least two, one per line)
-              <textarea
-                required
-                maxLength={2000}
-                value={q.options || ""}
-                onChange={(e) => change(i, { options: e.target.value })}
-              />
-            </label>
-          )}
+          <Settings q={q} change={(patch) => change(i, patch)} />
+          <Picker value={q.icon} onPick={(icon) => change(i, { icon })} />
           <div className="row">
             <label>
               <input
@@ -334,6 +342,7 @@ function Builder({ initial }) {
   );
 }
 function Survey({ item }) {
+  const [code, setCode] = useState("");
   const [done, set] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
@@ -349,12 +358,18 @@ function Survey({ item }) {
   }
   async function submit(e) {
     e.preventDefault();
-    if (q.required && !answers[step].trim())
-      return warn("Please answer this question.");
+    if (!validAnswer(answers[step], q))
+      return warn(
+        {
+          rank: "Reorder the items or confirm the current order.",
+          grid: "Choose one answer for every topic.",
+          multi: "Check the number of choices.",
+        }[q.type] || "Please answer this question.",
+      );
     if (!last) return advance(1);
     wait(true);
     try {
-      await api("respond", { id: item.id, answers });
+      await api("respond", { id: item.id, answers, code });
       set(true);
     } catch (e) {
       warn(e.message);
@@ -410,10 +425,16 @@ function Survey({ item }) {
       )}
       <fieldset key={step} className={back ? "prompt reverse" : "prompt"}>
         <legend tabIndex={-1} ref={prompt}>
-          {q.label}
+          {q.icon && <Fa name={q.icon} />} {q.label}
           {!q.required ? " (optional)" : ""}
         </legend>
-        {q.type === "choice" ? (
+        {["grid", "multi", "scale", "rank"].includes(q.type) ? (
+          <Answer
+            q={q}
+            value={answers[step]}
+            change={(value) => field.onChange({ target: { value } })}
+          />
+        ) : q.type === "choice" ? (
           q.options.split("\n").map((v) => (
             <label className="option" key={v}>
               <input
@@ -436,7 +457,30 @@ function Survey({ item }) {
             maxLength={3000}
           />
         )}
+        {!q.required && answers[step] !== "" && (
+          <button
+            className="outline"
+            type="button"
+            onClick={() => field.onChange({ target: { value: "" } })}
+          >
+            Clear answer
+          </button>
+        )}
       </fieldset>
+      {last && item.requiresCode && (
+        <label>
+          Four-digit survey code
+          <input
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            required
+            maxLength={4}
+            value={code}
+            autoComplete="off"
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+      )}
       <ErrorText error={error} />
       <div className="row spread">
         {step > 0 && (
@@ -488,6 +532,7 @@ function Public() {
       .then(set)
       .catch((e) => warn(e.message));
   }, []);
+  const projects = data?.filter((i) => i.kind === "project") ?? [];
   const updates = data?.filter((i) => i.kind === "update") ?? [];
   const emptyUpdates = data && !updates.length ? <p>No updates yet.</p> : null;
   const surveys = [...(data || []).filter((i) => i.kind === "form"), feedback];
@@ -496,7 +541,7 @@ function Public() {
   );
   return (
     <>
-      <Header path={path} />
+      <Header path={path} projects={projects} />
       <main>
         <ErrorText error={error} />
         {path === "/" ? (
@@ -556,7 +601,9 @@ function Public() {
                   : "All updates"
                 : "Home"}
             </a>
-            {path === "/updates" ? (
+            {path === "/projects" ? (
+              <PublicProjects projects={projects} />
+            ) : path === "/updates" ? (
               <>
                 <h1>Move updates</h1>
                 {emptyUpdates}
@@ -588,7 +635,11 @@ function Public() {
       </main>
       <footer>
         <div className="wrap row spread">
-          DCE Idea School · Move Hub
+          <div className="credits">
+            <strong>DCE Idea School</strong>
+            <br />A Project by Ethan Reimann, Powered by{" "}
+            <a href="https://reimannlabs.com">Reimann Labs (reimannlabs.com)</a>
+          </div>
           <a href="/admin">
             <LockKeyhole />
             Coordinator sign in
@@ -607,6 +658,12 @@ const sections = {
   response: ["Responses", Inbox],
 };
 function Admin() {
+  const [boards, setBoards] = useState([]);
+  function startEdit(i) {
+    setBoards(i.boards || []);
+    open(i);
+  }
+
   const [review, inspect] = useState(null);
   const [items, set] = useState(null),
     [kind, select] = useState("project"),
@@ -653,6 +710,10 @@ function Admin() {
         return result.count
           ? result.count + " responses imported"
           : "File uploaded";
+      }
+      if (kind === "project") {
+        await api("admin/project", projectForm(edit, boards, v));
+        return "Project saved";
       }
       await api("admin/save", {
         ...v,
@@ -752,6 +813,13 @@ function Admin() {
                   close={() => inspect(null)}
                   busy={busy}
                   refresh={() => run()}
+                  remove={(id) =>
+                    confirm("Delete this response permanently?") &&
+                    run(async () => {
+                      await api("admin/" + id, null, "DELETE");
+                      return "Response deleted";
+                    })
+                  }
                 />
               ) : edit ? (
                 <form className="page" onSubmit={submit}>
@@ -817,14 +885,22 @@ function Admin() {
                           }[kind]
                         }
                         <textarea
-                          rows={kind === "form" ? 3 : 8}
+                          rows={kind === "form" || kind === "project" ? 3 : 8}
                           name="text"
-                          required
+                          required={kind !== "project"}
                           maxLength={30000}
                           defaultValue={edit.text}
                         />
                       </label>
-                      {kind === "form" && <Builder initial={edit.questions} />}
+                      {kind === "form" && (
+                        <Builder
+                          initial={edit.questions}
+                          locked={edit.requiresCode}
+                        />
+                      )}
+                      {kind === "project" && (
+                        <Boards boards={boards} set={setBoards} />
+                      )}
                       {publish && (
                         <label>
                           <input
@@ -861,7 +937,7 @@ function Admin() {
                       {sections[kind][0]}{" "}
                       <span className="count">{visible.length}</span>
                     </h2>
-                    <button onClick={() => open({})}>
+                    <button onClick={() => startEdit({})}>
                       <Plus />
                       {upload
                         ? kind === "file"
@@ -896,9 +972,23 @@ function Admin() {
                       {i.questions?.map((q, j) => (
                         <p key={j} className="copy">
                           <b>{question(q).label}</b>{" "}
-                          {i.answers && (i.answers[j] || "Skipped")}
+                          {i.answers &&
+                            (Array.isArray(i.answers[j])
+                              ? i.answers[j].join(", ")
+                              : i.answers[j] || "Skipped")}
                         </p>
                       ))}
+                      {kind === "project" && i.boards?.length > 0 && (
+                        <p>
+                          {i.boards.map((b) => b.name).join(" · ")}
+                          {i.published && (
+                            <>
+                              {" "}
+                              · <a href="/projects">Public projects</a>
+                            </>
+                          )}
+                        </p>
+                      )}
                       {i.text && <p className="copy">{i.text}</p>}
                       <div className="row">
                         {(kind === "form" || kind === "response") && (
@@ -933,7 +1023,10 @@ function Admin() {
                           <a href={"/api/admin/file/" + i.id}>Download</a>
                         )}
                         {!upload && (
-                          <button className="outline" onClick={() => open(i)}>
+                          <button
+                            className="outline"
+                            onClick={() => startEdit(i)}
+                          >
                             Edit
                           </button>
                         )}

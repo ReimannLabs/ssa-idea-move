@@ -1,3 +1,6 @@
+import { expand, validQuestion, validAnswer } from "./questions.js";
+import { installBoards, publicProject } from "./boards.js";
+import { scryptSync } from "node:crypto";
 import { summarize } from "./results.js";
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
@@ -27,12 +30,9 @@ function list(where = "1", ...params) {
     }));
 }
 function save(kind, body, id = randomUUID()) {
-  db.prepare("INSERT OR REPLACE INTO items VALUES(?,?,?,?)").run(
-    id,
-    kind,
-    JSON.stringify(body),
-    Date.now(),
-  );
+  db.prepare(
+    "INSERT INTO items VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, body=excluded.body, created=excluded.created",
+  ).run(id, kind, JSON.stringify(body), Date.now());
   return id;
 }
 const app = express(),
@@ -41,7 +41,7 @@ app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.set({
     "Content-Security-Policy":
-      "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; img-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
@@ -62,35 +62,18 @@ const limit = (limit) =>
     message: { error: "Too many requests. Try again in a minute." },
   });
 const hash = (s) => createHash("sha256").update(s).digest();
-function validQuestion(q) {
-  if (typeof q === "string") return valid(q, 300);
-  if (
-    !q ||
-    !valid(q.label, 300) ||
-    typeof q.required !== "boolean" ||
-    typeof q.section !== "string" ||
-    q.section.length > 80
-  )
-    return false;
-  if (q.type !== "choice") return ["short", "long"].includes(q.type);
-  if (!valid(q.options, 2000)) return false;
-  const options = q.options.split("\n");
-  return (
-    options.length >= 2 &&
-    options.every((v) => valid(v, 300)) &&
-    new Set(options).size === options.length
-  );
+function safeItem({ pinHash, ...item }) {
+  return { ...item, requiresCode: !!pinHash };
 }
-function validAnswer(a, q) {
-  if (typeof q === "string") return valid(a, 3000);
-  if (!q.required && a === "") return true;
-  return q.type === "choice"
-    ? q.options.split("\n").includes(a)
-    : valid(a, q.type === "short" ? 300 : 3000);
+function codeHash(code, salt = randomUUID()) {
+  return salt + ":" + scryptSync(code, salt, 32).toString("hex");
 }
+const wrongCodes = new Map();
 app.get("/api/public", (req, res) =>
   res.json(
-    list("kind IN ('update','form') AND json_extract(body,'$.published')=1"),
+    list(
+      "kind IN ('update','form','project') AND json_extract(body,'$.published')=1",
+    ).map((i) => (i.kind === "project" ? publicProject(i) : safeItem(i))),
   ),
 );
 app.post("/api/respond", limit(150), (req, res) => {
@@ -106,10 +89,38 @@ app.post("/api/respond", limit(150), (req, res) => {
     !answers.every((a, i) => validAnswer(a, questions[i]))
   )
     return fail(res, "This form is unavailable or incomplete.");
+  if (data?.pinHash) {
+    const attempts = wrongCodes.get(id);
+    const recent =
+      attempts?.until > Date.now()
+        ? attempts
+        : { until: Date.now() + 60000, count: 0 };
+    if (recent.count >= 12)
+      return res
+        .status(429)
+        .json({ error: "Too many incorrect codes. Try again in a minute." });
+    const code = req.body.code;
+    if (
+      typeof code !== "string" ||
+      !/^\d{4}$/.test(code) ||
+      !timingSafeEqual(
+        hash(codeHash(code, data.pinHash.split(":")[0])),
+        hash(data.pinHash),
+      )
+    ) {
+      recent.count++;
+      wrongCodes.set(id, recent);
+      return fail(
+        res,
+        "Incorrect survey code. Check the four digits and try again.",
+      );
+    }
+  }
+  const expanded = expand(questions, answers);
   save("response", {
     title: data?.title || "General feedback",
-    questions: questions.map((q) => (typeof q === "string" ? q : q.label)),
-    answers,
+    questions: expanded.map((q) => q.label),
+    answers: expanded.map((q) => q.answer),
     formId: id,
   });
   res.json({ ok: true });
@@ -139,11 +150,12 @@ app.post("/api/login", limit(8), (req, res) => {
     })
     .json({ ok: true });
 });
-app.use("/api/admin", (req, res, next) =>
+const authenticated = (req, res, next) =>
   sessions.get(token(req)) > Date.now()
     ? next()
-    : res.status(401).json({ error: "Please sign in." }),
-);
+    : res.status(401).json({ error: "Please sign in." });
+installBoards(app, db, get, save, authenticated);
+app.use("/api/admin", authenticated);
 app.get("/api/admin/live/:id", (req, res) => {
   const record = get(req.params.id);
   const form = record?.kind === "form" && JSON.parse(record.body);
@@ -155,7 +167,7 @@ app.get("/api/admin/live/:id", (req, res) => {
   const { charts } = summarize(form.questions, records);
   res.json({ title: form.title, charts });
 });
-app.get("/api/admin", (req, res) => res.json(list()));
+app.get("/api/admin", (req, res) => res.json(list().map(safeItem)));
 app.post("/api/admin/logout", (req, res) => {
   sessions.delete(token(req));
   res.clearCookie("move").json({ ok: true });
@@ -163,7 +175,7 @@ app.post("/api/admin/logout", (req, res) => {
 app.post("/api/admin/save", (req, res) => {
   const { id, kind, title, text, questions, published } = req.body;
   if (
-    !["project", "meeting", "update", "form"].includes(kind) ||
+    !["meeting", "update", "form"].includes(kind) ||
     !valid(title, 160) ||
     !valid(text, 30000) ||
     (id && (typeof id !== "string" || get(id)?.kind !== kind))
@@ -178,13 +190,22 @@ app.post("/api/admin/save", (req, res) => {
   )
     return fail(
       res,
-      "Check each question. Single choice needs at least two distinct, nonempty options.",
+      "Check each question. Use distinct choices, valid selection limits and an increasing scale. Grids need at least two topics.",
     );
+  let pinHash;
+  if (kind === "form" && req.body.protect) {
+    const pin = req.body.pin;
+    if (pin && typeof pin === "string" && /^\d{4}$/.test(pin))
+      pinHash = codeHash(pin);
+    else if (!pin && id) pinHash = JSON.parse(get(id).body).pinHash;
+    if (!pinHash) return fail(res, "Enter a four-digit survey code.");
+  }
   res.json({
     id: save(
       kind,
       {
         title,
+        pinHash,
         text,
         questions: kind === "form" ? questions : undefined,
         published: published === true,

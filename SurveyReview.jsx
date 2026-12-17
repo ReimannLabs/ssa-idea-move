@@ -7,8 +7,7 @@ import {
   Table2,
   Monitor,
   Maximize,
-  MountainSnow,
-} from "lucide-react";
+} from "./Icons.jsx";
 import { summarize } from "./results.js";
 
 export function groupId(record) {
@@ -42,7 +41,7 @@ function exportCsv(title, fields, rows) {
 function Bars({ chart }) {
   const max = Math.max(1, chart.total);
   return (
-    <div className="bars">
+    <div className={chart.bars.length > 6 ? "bars many" : "bars"}>
       {chart.bars.map(({ name, count }) => (
         <div className="barLine" key={name}>
           <div className="row spread">
@@ -57,7 +56,7 @@ function Bars({ chart }) {
     </div>
   );
 }
-export function Review({ items, initial, close, refresh, busy }) {
+export function Review({ items, initial, close, refresh, busy, remove }) {
   const groups = new Map();
   for (const f of items.filter((i) => i.kind === "form"))
     groups.set(f.id, { ...f, records: [] });
@@ -143,6 +142,7 @@ export function Review({ items, initial, close, refresh, busy }) {
                 {fields.map((f) => (
                   <th key={f.key}>{f.label}</th>
                 ))}
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +152,15 @@ export function Review({ items, initial, close, refresh, busy }) {
                   {fields.map((f) => (
                     <td key={f.key}>{row.get(f.key) || "—"}</td>
                   ))}
+                  <td>
+                    <button
+                      className="outline"
+                      disabled={busy}
+                      onClick={() => remove(form.records[i].id)}
+                    >
+                      Delete response
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -246,7 +255,7 @@ export function Live({ id }) {
     <main className="live">
       <div className="row spread">
         <strong>
-          <MountainSnow /> DCE Idea School
+          <img className="liveLogo" src="/idea.webp" alt="DCE Idea School" />
         </strong>
         <div className="row">
           {data && data.charts.length > 0 && (

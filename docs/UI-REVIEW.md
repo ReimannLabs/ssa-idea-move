@@ -2,9 +2,26 @@
 
 [Survey results and live view](#survey-results-and-live-view) · [Motion previews](#motion-previews) · [Public pages](#public-pages) · [Coordinator workspace](#coordinator-workspace) · [Phone layouts](#phone-layouts)
 
-These are full-page Chromium screenshots of the current build at 1366 px and 390 px wide. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
+The project and survey previews below and the home screenshots show this release. Other examples illustrate earlier versions. Scrolling is shown in a single image. Animations are paused at their end state. Dates, records, survey answers and uploaded files are examples from a temporary database.
 
 For feedback, use the screen number and the change you picture. For example, "01. Shorten the photo banner so I can see the first update without scrolling."
+
+## Projects and survey tools
+
+Each board can share its task titles and statuses, its gallery, both or neither. Compare the private editor with what visitors see.
+
+![Private board editor](ui/board.png)
+![Shared project](ui/published-board.png)
+
+Choose a question icon and optionally require a four-digit code at submission.
+
+![Survey editor and icon search](ui/icons.png)
+
+| Scale | Multiple choice |
+| --- | --- |
+| ![Scale](ui/scale.png) | ![Multiple choice](ui/multiple.png) |
+| Ranking | Grid with submission code |
+| ![Ranking](ui/ranking.png) | ![Grid](ui/matrix.png) |
 
 ## Motion previews
 
@@ -32,13 +49,13 @@ The slideshow changes every six seconds. Use Play or Pause in the lower corner t
 
 ### 01 · Home
 
-`/` · The default landing page before the first coordinator post.
+`/` · Home with a sample coordinator post.
 
 ![Home](ui/home.png)
 
 ### 02 · Updates
 
-The first card is a sample published post. The two background articles appear by default.
+Only coordinator-published posts now appear. The older screenshot includes two retired examples.
 
 ![Updates](ui/updates.png)
 

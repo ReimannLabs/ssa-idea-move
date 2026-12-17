@@ -588,7 +588,7 @@ select {
     padding: 0;
     justify-content: center;
   }
-  .workspace nav span {
+  .workspace nav span:not(.symbol) {
     display: none;
   }
   .workspace article,
@@ -1195,5 +1195,279 @@ progress::-moz-progress-bar {
 @media (prefers-reduced-motion: reduce) {
   progress::-webkit-progress-value {
     transition: none;
+  }
+}
+.logo img,
+.liveLogo {
+  display: block;
+  width: 126px;
+  height: auto;
+}
+.credits {
+  line-height: 1.8;
+}
+.credits strong {
+  color: #173c31;
+  font-size: 16px;
+}
+.symbol.fa-solid {
+  font-family: "Font Awesome 7 Free";
+  font-weight: 900;
+  flex: none;
+  line-height: 1;
+}
+.symbol.s25,
+.symbol.s26 {
+  font-size: 23px;
+}
+.symbol.s42 {
+  font-size: 42px;
+}
+.symbol.s18 {
+  font-size: 18px;
+}
+.search > .symbol {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--muted);
+}
+.card > .symbol {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.18s;
+}
+.card:hover > .symbol {
+  transform: translateX(3px);
+}
+.card time {
+  margin: 0;
+}
+.fact .symbol,
+.prompt .symbol,
+.receipt .symbol,
+.login > .symbol,
+.picker summary {
+  color: var(--green);
+}
+.receipt > .symbol {
+  animation: confirm 0.32s ease-out both;
+}
+.picker {
+  margin: 18px 0;
+}
+.picker summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+  max-height: 226px;
+  overflow: auto;
+  padding: 5px;
+}
+.iconGrid button {
+  padding: 0;
+  min-height: 48px;
+}
+.iconGrid .symbol {
+  font-size: 21px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.pair label {
+  margin: 4px 0;
+}
+.rating {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  padding: 6px;
+}
+.rating button {
+  padding: 0;
+  min-height: 48px;
+}
+.option input,
+.matrix input {
+  accent-color: var(--green);
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+}
+.option:has(:disabled) {
+  opacity: 0.55;
+}
+.scrollTable .matrix tr > * {
+  min-width: 90px;
+  text-align: center;
+}
+.matrix tbody th,
+.matrix thead th:first-child {
+  position: sticky;
+  left: 0;
+  background: #edf6f0;
+  z-index: 1;
+}
+.matrix thead th:first-child {
+  z-index: 2;
+}
+.rankRow {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 10px;
+  cursor: grab;
+}
+.rankRow strong {
+  color: var(--green);
+}
+.rankRow > span {
+  flex: 1;
+}
+.rankRow button {
+  padding: 0 10px;
+}
+.rankRow button:disabled {
+  opacity: 0.4;
+}
+.boardEdit {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.boardTabs {
+  margin: 16px 0;
+  gap: 8px;
+}
+.boardTabs button {
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-width: 100%;
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.workspace .lanes section {
+  background: #f1f6f3;
+  padding: 12px;
+  border-radius: 12px;
+}
+.lanes section > strong {
+  display: block;
+  padding: 4px 0 12px;
+}
+.task {
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin-bottom: 12px;
+  cursor: grab;
+}
+.task button.outline {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  padding: 0;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+  border: 0;
+  box-shadow: none;
+}
+.task select,
+.task p {
+  font-size: 14px;
+  padding: 6px;
+  margin: 4px 0;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(185px, 100%), 1fr));
+  gap: 14px;
+}
+.gallery figure {
+  margin: 0;
+}
+.gallery a,
+.gallery img {
+  display: block;
+  width: 100%;
+}
+.gallery img {
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 9px;
+}
+.gallery figcaption {
+  padding: 7px 0;
+  color: var(--muted);
+}
+.publicTask {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.publicTask span {
+  flex: 1;
+}
+.publishedProject {
+  margin-block: 36px;
+}
+.publishedProject h3 {
+  margin-top: 24px;
+}
+.publishedProject .gallery {
+  margin: 20px 0;
+}
+@media (max-width: 950px) {
+  .lanes {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .logo img {
+    width: 104px;
+  }
+  .bar nav {
+    gap: clamp(10px, 5vw, 30px);
+  }
+  .bar nav a {
+    font-size: 14px;
+  }
+  .card > .symbol {
+    display: none;
+  }
+  .rating {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .credits {
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 800px) {
+  .stage .bars.many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2vw;
+  }
+}
+@media (max-width: 500px) {
+  .scrollTable .matrix tr > * {
+    min-width: 56px;
+    padding: 10px 5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
