@@ -63,3 +63,15 @@ Drag to orbit, pinch to zoom, or use the zoom and reset buttons. Highlights pers
 - **Projects** lets you pin surveys, documents and boards privately. Open any board in full screen. Removing an occupied column asks before moving tasks to the first remaining column. Existing boards keep their original three columns until edited. Shared task lists show column names.
 - **Documents** stores rich text in SQLite. The searchable catalog uses Google Fonts metadata from @expo-google-fonts/font-directory 0.4.95. First use downloads the regular or first available face from fonts.gstatic.com on the server. SQLite caches it across restarts. The browser uses only the signed-in app endpoint. Bold and italic may be synthesized.
 - **Images** in new uploads are optimized as WebP on the server. Keep original source files separately. Profile and question images use a square crop. Banners keep their aspect ratio. Transfer percentages for batches are estimated from file sizes. Compression uses processing stages. Uploaded images remain private until referenced by published content. Protect the database and its backups.
+
+## Planning and publishing
+
+In **New space**, select a room and change a single wall or all its walls. Add furniture and position it on the 2D canvas, or enter coordinates and rotation in either view. Dimensions use feet. The gold ceiling drop represents one power connection per four-cubicle block. Furniture sizes, colors, clearances and electrical connections are conceptual. Placement does not check collisions, building codes or available power.
+
+**Save design** creates a file. **Save version** adds a private snapshot to the current file. **Save as new file** starts another file from the current design. Reopen versions with the version selector. Publishing a version exposes its entire floor plan and dimensions at /designs. Confirm school permission first. Later revisions remain private until published individually. Unpublish any version from its saved view. No school drawing is included with the software.
+
+**Pages** opens a full-screen editor. Drag or click an element on the left, select it on the page, and use Properties to change it. Preview hides the controls. **Documents** supports formatted text, tables, images, links, checklists, find and replace, keyboard shortcuts and browser printing. Save with Publish selected to list a document on /documents. Uncheck and save to withdraw it.
+
+## Usage and policies
+
+Site settings reports 30 UTC days starting at installation. Public page loads and the admin route report visible time at 30-second intervals and when hidden. Counts include repeat loads and can miss blocked scripts or closed tabs. Request counts include API calls, assets and errors reaching the app. Storage measures the app data directory files and uploaded files, excluding snapshots and backups. Daily samples update hourly and on dashboard loads. No analytics cookies, visitor IDs, IPs, form text or query strings are stored by these metrics. Review /privacy and /terms with the school against actual hosting practices, consent, retention, exports and access.

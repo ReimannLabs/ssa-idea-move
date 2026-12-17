@@ -1,0 +1,218 @@
+import { randomUUID } from "node:crypto";
+import { readdirSync, statSync } from "node:fs";
+import { catalog } from "./furniture.js";
+
+const day = () => new Date().toISOString().slice(0, 10);
+export function usage(app, db, dir) {
+  db.exec(`CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, requests INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0, storage INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS visits(day TEXT,page TEXT,views INTEGER DEFAULT 0,seconds REAL DEFAULT 0,PRIMARY KEY(day,page))`);
+  function sample() {
+    const date = day();
+    const bytes = [dir, dir + "/files"].reduce(
+      (sum, d) =>
+        sum +
+        readdirSync(d, { withFileTypes: true })
+          .filter((f) => f.isFile())
+          .reduce(
+            (s, f) =>
+              s + statSync(d + "/" + f.name, { throwIfNoEntry: false })?.size ||
+              s,
+            0,
+          ),
+      0,
+    );
+    db.prepare(
+      "INSERT INTO daily(day,storage) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET storage=excluded.storage",
+    ).run(date, bytes);
+    db.exec(
+      "DELETE FROM visits WHERE day<date('now','-29 days');DELETE FROM daily WHERE day<date('now','-29 days')",
+    );
+  }
+  sample();
+  setInterval(sample, 3600000).unref();
+  let date = day();
+  const inc = db.prepare(
+    "UPDATE daily SET requests=requests+1,errors=errors+?,bytes=bytes+? WHERE day=?",
+  );
+  app.use((req, res, next) => {
+    res.once("finish", () => {
+      if (date !== day()) {
+        sample();
+        date = day();
+      }
+      inc.run(
+        Number(res.statusCode >= 400),
+        Number(res.getHeader("Content-Length")) || 0,
+        date,
+      );
+    });
+    next();
+  });
+  return (authenticated, limit) => {
+    app.post("/api/visit", limit(6000), (req, res) => {
+      const { page, seconds, view } = req.body;
+      if (
+        typeof page !== "string" ||
+        !/^\/(?:updates|surveys|projects|feedback|designs|documents|privacy|terms|admin|(?:updates|survey|page|document)\/[a-f0-9-]{36})?$/.test(
+          page,
+        ) ||
+        !Number.isFinite(seconds) ||
+        seconds < 0 ||
+        seconds > 60
+      )
+        return res.sendStatus(400);
+      const [, route, id] = page.split("/");
+      if (id) {
+        const type = {
+          updates: "update",
+          survey: "form",
+          document: "document",
+          page: "page",
+        }[route];
+        if (
+          !db
+            .prepare(
+              "SELECT 1 FROM items WHERE id=? AND kind=? AND json_extract(body,'$.published')=1",
+            )
+            .get(id, type)
+        )
+          return res.sendStatus(204);
+      }
+      db.prepare(
+        "INSERT INTO visits VALUES(?,?,?,?) ON CONFLICT(day,page) DO UPDATE SET views=views+excluded.views,seconds=seconds+excluded.seconds",
+      ).run(day(), page, Number(view === true), seconds);
+      res.sendStatus(204);
+    });
+    app.get("/api/admin/usage", authenticated, (req, res) => {
+      sample();
+      res.json({
+        days: db.prepare("SELECT * FROM daily ORDER BY day").all(),
+        pages: db
+          .prepare(
+            "SELECT page,sum(views) views,round(sum(seconds)) seconds FROM visits GROUP BY page ORDER BY views DESC",
+          )
+          .all(),
+      });
+    });
+  };
+}
+export function designs(app, db, authenticated) {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS designs(id TEXT PRIMARY KEY,file TEXT,name TEXT,version INTEGER,created INTEGER,body TEXT,published INTEGER DEFAULT 0,UNIQUE(file,version))",
+  );
+  const fields = "id,file,name,version,created,published";
+  for (const admin of [true, false]) {
+    const path = admin ? "/api/admin/designs" : "/api/designs";
+    const guard = admin ? authenticated : (req, res, next) => next();
+    app.get(path, guard, (req, res) =>
+      res.json(
+        db
+          .prepare(
+            "SELECT " +
+              fields +
+              " FROM designs " +
+              (admin ? "" : "WHERE published=1") +
+              " ORDER BY created DESC",
+          )
+          .all(),
+      ),
+    );
+    app.get(path + "/:id", guard, (req, res) => {
+      const row = db
+        .prepare(
+          "SELECT * FROM designs WHERE id=?" +
+            (admin ? "" : " AND published=1"),
+        )
+        .get(req.params.id);
+      if (!row) return res.sendStatus(404);
+      const { body, ...meta } = row;
+      res.json({
+        ...meta,
+        ...JSON.parse(body),
+        ...(!admin
+          ? {
+              layout: JSON.parse(
+                db.prepare("SELECT plan FROM layout WHERE id=1").get().plan,
+              ),
+            }
+          : {}),
+      });
+    });
+  }
+  app.post("/api/admin/designs", authenticated, (req, res) => {
+    const { file, name, objects, colors } = req.body;
+    const plan = db.prepare("SELECT plan FROM layout WHERE id=1").get();
+    if (
+      !plan ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.length > 100 ||
+      !Array.isArray(objects) ||
+      objects.length > 300 ||
+      !colors ||
+      Array.isArray(colors) ||
+      typeof colors !== "object"
+    )
+      return res.sendStatus(400);
+    const rooms = JSON.parse(plan.plan).rooms.map((r) => r[0]);
+    const color = (c) => typeof c === "string" && /^#[\da-f]{6}$/i.test(c);
+    if (
+      !Object.entries(colors).every(
+        ([key, c]) =>
+          rooms.includes(key.split("-")[0]) &&
+          /^[A-Z](-\d+)?$/.test(key) &&
+          color(c),
+      ) ||
+      !objects.every(
+        (o) =>
+          o &&
+          typeof o.kind === "string" &&
+          Object.hasOwn(catalog, o.kind) &&
+          [o.x, o.z, o.angle].every(
+            (v) => Number.isFinite(v) && Math.abs(v) <= 360,
+          ) &&
+          color(o.color),
+      )
+    )
+      return res.sendStatus(400);
+    const last =
+      file &&
+      db
+        .prepare(
+          "SELECT version FROM designs WHERE file=? ORDER BY version DESC LIMIT 1",
+        )
+        .get(file);
+    if (file && !last) return res.sendStatus(400);
+    const id = randomUUID();
+    db.prepare(
+      "INSERT INTO designs(id,file,name,version,created,body) VALUES(?,?,?,?,?,?)",
+    ).run(
+      id,
+      file || id,
+      name.trim(),
+      (last?.version || 0) + 1,
+      Date.now(),
+      JSON.stringify({
+        colors,
+        objects: objects.map(({ kind, x, z, angle, color }) => ({
+          kind,
+          x,
+          z,
+          angle,
+          color,
+        })),
+      }),
+    );
+    res.json({ id });
+  });
+  app.post("/api/admin/designs/:id", authenticated, (req, res) => {
+    const published = req.body.published === true;
+    if (
+      !db
+        .prepare("UPDATE designs SET published=? WHERE id=?")
+        .run(+published, req.params.id).changes
+    )
+      return res.sendStatus(404);
+    res.json({ published });
+  });
+}

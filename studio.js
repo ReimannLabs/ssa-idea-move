@@ -94,6 +94,8 @@ export function extra(kind, b) {
         str(k.text, 5000) &&
         str(k.href, 1024) &&
         media(k.image) &&
+        (!k.align || ["left", "right", "center"].includes(k.align)) &&
+        [k.background, k.color].every((x) => !x || /^#[a-f0-9]{6}$/i.test(x)) &&
         (!k.href || /^(https?:\/\/|\/(?![\/\\]))/i.test(k.href)),
     )
   )
@@ -118,9 +120,13 @@ export function installStudio(app, db, authenticated, list) {
   app.get("/api/media/:id", (req, res) => {
     const id = req.params.id;
     const shared = list(
-      "kind IN ('form','page','site') AND json_extract(body,'$.published')=1",
+      "kind IN ('form','page','site','document') AND json_extract(body,'$.published')=1",
     ).some(
       (i) =>
+        (i.kind === "document" &&
+          JSON.stringify(i.content).includes(
+            JSON.stringify("/api/admin/media/" + id),
+          )) ||
         i.avatar === id ||
         i.banner === id ||
         i.questions?.some((q) => q.image === id || q.heading === id) ||
@@ -156,6 +162,19 @@ export function installStudio(app, db, authenticated, list) {
       res.json({ id });
     },
   );
+  app.get("/api/doc-font/:name", (req, res) => {
+    const name = req.params.name;
+    if (
+      !Object.hasOwn(catalog, name) ||
+      !list("kind='document' AND json_extract(body,'$.published')=1").some(
+        (d) => JSON.stringify(d.content).includes(JSON.stringify(name)),
+      )
+    )
+      return res.sendStatus(404);
+    const row = db.prepare("SELECT bytes FROM fonts WHERE name=?").get(name);
+    if (!row) return res.sendStatus(404);
+    res.type("font/ttf").send(Buffer.from(row.bytes));
+  });
   app.get("/api/admin/fonts", authenticated, (req, res) =>
     res.json(Object.keys(catalog)),
   );

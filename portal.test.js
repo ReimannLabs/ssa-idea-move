@@ -447,6 +447,71 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.ok(!JSON.stringify(await published()).includes("Advisor agenda"));
   await click("Toggle sidebar");
   await click("Toggle sidebar");
+  // Synthetic rectangles exercise the API without including any school drawing.
+  const { deflateSync } = await import("node:zlib");
+  const rect = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+  const synthetic = {
+    rooms: [..."ABCDE"].map((letter) => [letter, "test", [5, 5], rect, []]),
+    hall: rect,
+    hallLabel: "Test",
+  };
+  const post = async (path, data) =>
+    page.request.post(base + "/api/admin/" + path, {
+      headers: { "X-Move": "1" },
+      data,
+    });
+  assert.ok(
+    (
+      await post("space", {
+        code: deflateSync(JSON.stringify(synthetic)).toString("base64url"),
+      })
+    ).ok(),
+  );
+  const proposal = {
+    name: "Sample",
+    objects: [{ kind: "cube", color: "#123456", x: 4, z: 4, angle: 90 }],
+    colors: { A: "#ff0044" },
+  };
+  const first = await (await post("designs", proposal)).json();
+  const endpoint = base + "/api/designs/" + first.id;
+  assert.equal((await fetch(endpoint)).status, 404);
+  assert.ok((await post("designs/" + first.id, { published: true })).ok());
+  assert.deepEqual(
+    (await (await fetch(endpoint)).json()).objects,
+    proposal.objects,
+  );
+  const second = await (
+    await post("designs", { ...proposal, file: first.id, objects: [] })
+  ).json();
+  assert.equal((await fetch(base + "/api/designs/" + second.id)).status, 404);
+  assert.equal((await (await fetch(base + "/api/designs")).json()).length, 1);
+  await post("designs/" + first.id, { published: false });
+  assert.equal((await fetch(endpoint)).status, 404);
+  assert.equal((await fetch(base + "/api/admin/usage")).status, 401);
+  await student.goto(base + "/privacy");
+  await student.getByRole("heading", { name: "Privacy policy" }).waitFor();
+  await student.goto(base + "/terms");
+  await student.getByRole("heading", { name: "Terms of use" }).waitFor();
+  const stats = await (
+    await page.request.get(base + "/api/admin/usage")
+  ).json();
+  assert.ok(stats.days.at(-1).storage > 0 && stats.days.at(-1).requests > 0);
+  assert.ok(stats.pages.some((p) => p.page === "/privacy" && p.views > 0));
+  const documentItem = (await all()).find((i) => i.kind === "document");
+  await post("save", { ...documentItem, published: true });
+  await student.goto(base + "/document/" + documentItem.id);
+  await student
+    .locator(".tiptap strong")
+    .getByText("Discuss room choices")
+    .waitFor();
+  assert.equal(await student.locator("[contenteditable=true]").count(), 0);
+  await post("save", { ...documentItem, published: false });
+  assert.ok(!(await published()).some((i) => i.id === documentItem.id));
   await click("Sign out");
   await page.getByText("Coordinator sign in").waitFor();
 });

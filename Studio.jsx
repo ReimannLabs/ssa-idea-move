@@ -259,7 +259,7 @@ export function Site({ site = {}, save, busy }) {
     [avatar, image] = useState(site.avatar);
   return (
     <form
-      className="page"
+      className="page preferences"
       onSubmit={(e) => {
         e.preventDefault();
         save({
@@ -271,54 +271,63 @@ export function Site({ site = {}, save, busy }) {
         });
       }}
     >
-      <h2>Author profile</h2>
-      <label>
-        Display name
-        <input name="author" defaultValue={site.name} maxLength={100} />
-      </label>
-      <Picture title="Profile picture" value={avatar} onChange={image} square />
-      <h2>Move at a glance</h2>
-      {facts.map((row, i) => (
-        <div className="factEdit" key={i}>
-          {row.map((v, j) => (
-            <input
-              key={j}
-              aria-label={(j ? "Value " : "Label ") + (i + 1)}
-              required
-              maxLength={100}
-              value={v}
-              onChange={(e) =>
-                set(
-                  facts.map((a, k) =>
-                    k === i
-                      ? a.map((x, l) => (l === j ? e.target.value : x))
-                      : a,
-                  ),
-                )
-              }
-            />
-          ))}
+      <div className="prefPanel">
+        <h2>Author profile</h2>
+        <label>
+          Display name
+          <input name="author" defaultValue={site.name} maxLength={100} />
+        </label>
+        <Picture
+          title="Profile picture"
+          value={avatar}
+          onChange={image}
+          square
+        />
+      </div>
+      <div className="prefPanel">
+        <h2>Move at a glance</h2>
+        {facts.map((row, i) => (
+          <div className="factEdit" key={i}>
+            {row.map((v, j) => (
+              <input
+                key={j}
+                aria-label={(j ? "Value " : "Label ") + (i + 1)}
+                required
+                maxLength={100}
+                value={v}
+                onChange={(e) =>
+                  set(
+                    facts.map((a, k) =>
+                      k === i
+                        ? a.map((x, l) => (l === j ? e.target.value : x))
+                        : a,
+                    ),
+                  )
+                }
+              />
+            ))}
+            <button
+              type="button"
+              className="outline"
+              aria-label={"Remove fact " + (i + 1)}
+              onClick={() => set(facts.filter((_, k) => k !== i))}
+            >
+              <Fa name="trash" />
+            </button>
+          </div>
+        ))}
+        <div className="row">
           <button
             type="button"
             className="outline"
-            aria-label={"Remove fact " + (i + 1)}
-            onClick={() => set(facts.filter((_, k) => k !== i))}
+            disabled={facts.length >= 16}
+            onClick={() => set([...facts, ["", ""]])}
           >
-            <Fa name="trash" />
+            Add fact
           </button>
         </div>
-      ))}
-      <div className="row">
-        <button disabled={busy}>Save settings</button>
-        <button
-          type="button"
-          className="outline"
-          disabled={facts.length >= 16}
-          onClick={() => set([...facts, ["", ""]])}
-        >
-          Add fact
-        </button>
       </div>
+      <button disabled={busy}>Save settings</button>
     </form>
   );
 }
@@ -331,173 +340,292 @@ export function Author({ site }) {
     </span>
   );
 }
-export function Grid({ blocks, preview = false }) {
+export function Grid({ blocks, preview = false, edit }) {
   return (
     <div className="blockGrid">
-      {blocks.map(({ type, width, text, href, image }, i) => (
-        <div className={"span" + width} key={i}>
-          {type === "Heading" ? (
-            <h2>{text}</h2>
-          ) : type === "Image" ? (
-            image && (
-              <img
-                src={(preview ? "/api/admin/media/" : "/api/media/") + image}
-                alt={text}
-              />
-            )
-          ) : type === "Button" ? (
-            <a
-              className="btn"
-              href={
-                /^(https?:\/\/|\/(?![\/\\]))/i.test(href) ? href : undefined
-              }
-            >
-              {text}
-            </a>
-          ) : type === "Divider" ? (
-            <hr />
-          ) : (
-            <p className="copy">{text}</p>
-          )}
-        </div>
-      ))}
+      {blocks.map(
+        ({ type, width, text, href, image, align, color, background }, i) => (
+          <div
+            className={
+              "span" +
+              width +
+              (edit ? " canvasBlock" : "") +
+              (edit?.index === i ? " chosen" : "")
+            }
+            key={i}
+            style={{ textAlign: align, color, backgroundColor: background }}
+            {...edit?.props(i)}
+          >
+            {edit && !text && !image && type !== "Divider" && (
+              <span className="emptyBlock">{type}</span>
+            )}
+            {type === "Heading" ? (
+              <h2>{text}</h2>
+            ) : type === "Image" ? (
+              image && (
+                <img
+                  src={(preview ? "/api/admin/media/" : "/api/media/") + image}
+                  alt={text}
+                />
+              )
+            ) : type === "Button" ? (
+              <a
+                className="btn"
+                href={
+                  /^(https?:\/\/|\/(?![\/\\]))/i.test(href) ? href : undefined
+                }
+              >
+                {text}
+              </a>
+            ) : type === "Divider" ? (
+              <hr />
+            ) : (
+              <p className="copy">{text}</p>
+            )}
+          </div>
+        ),
+      )}
     </div>
   );
 }
-export function PageBuilder({ item }) {
+export function PageBuilder({ item, submit, busy, cancel, error }) {
   const [blocks, set] = useState(item.blocks || []),
-    [preview, toggle] = useState(false);
-  function move(i, j) {
-    if (i < 0 || i >= blocks.length || j < 0 || j >= blocks.length) return;
-    const a = blocks.slice();
-    a.splice(j, 0, ...a.splice(i, 1));
-    set(a);
+    [preview, toggle] = useState(false),
+    [index, select] = useState(0),
+    [title, name] = useState(item.title || "");
+  const types = ["Heading", "Text", "Image", "Button", "Divider"],
+    b = blocks[index];
+  function patch(values) {
+    set((prev) => prev.map((o) => (o.id === b.id ? { ...o, ...values } : o)));
   }
-  function patch(id, x) {
-    set((prev) => prev.map((b) => (b.id === id ? { ...b, ...x } : b)));
+  function insert(type, i = blocks.length) {
+    if (!types.includes(type)) return;
+    const next = blocks.slice();
+    next.splice(i, 0, { id: randomId(), type, text: "", href: "", width: 4 });
+    set(next);
+    select(i);
   }
+  function move(from, to) {
+    if (!blocks[from]) return;
+    const next = blocks.slice();
+    const [current] = next.splice(from, 1);
+    to = Math.min(to, next.length);
+    next.splice(to, 0, current);
+    set(next);
+    select(to);
+  }
+  function drop(e, i) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (preview) return;
+    const value = e.dataTransfer.getData("application/x-layout");
+    if (types.includes(value)) insert(value, i);
+    else if (/^\d+$/.test(value)) move(+value, i);
+  }
+  function drag(e, value) {
+    e.dataTransfer.setData("application/x-layout", String(value));
+  }
+  const edit = {
+    index,
+    props: (i) => ({
+      draggable: true,
+      tabIndex: 0,
+      role: "button",
+      "aria-label": "Select " + blocks[i].type + " " + (i + 1),
+      onClick: (e) => {
+        e.preventDefault();
+        select(i);
+      },
+      onKeyDown: (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          select(i);
+        }
+      },
+      onDragStart: (e) => drag(e, i),
+      onDragOver: (e) => e.preventDefault(),
+      onDrop: (e) => drop(e, i),
+    }),
+  };
   return (
-    <>
+    <form
+      className={"composer" + (preview ? " preview" : "")}
+      onSubmit={submit}
+    >
       <input type="hidden" name="blocks" value={JSON.stringify(blocks)} />
-      <div className="row">
+      <div className="composeBar">
+        <button className="outline" type="button" onClick={cancel}>
+          Cancel
+        </button>
+        <input
+          name="title"
+          aria-label="Page title"
+          placeholder="Page title"
+          maxLength={160}
+          required
+          value={title}
+          onChange={(e) => name(e.target.value)}
+        />
+        <button
+          type="button"
+          className="outline"
+          disabled={busy}
+          onClick={() => toggle(!preview)}
+        >
+          {preview ? "Edit blocks" : "Preview"}
+        </button>
+        <label>
+          <input
+            name="published"
+            type="checkbox"
+            defaultChecked={item.published}
+          />{" "}
+          Publish
+        </label>
+        <button disabled={busy}>Save</button>
+        {error && <span role="alert">{error}</span>}
+      </div>
+      <aside className="palette">
+        <h3>Elements</h3>
+        {types.map((type, i) => (
+          <button
+            draggable
+            onDragStart={(e) => drag(e, type)}
+            onClick={() => insert(type)}
+            type="button"
+            key={type}
+            className="outline"
+            aria-label={"+ " + type}
+          >
+            <Fa
+              name={
+                [
+                  "heading",
+                  "align-left",
+                  "image",
+                  "arrow-up-right-from-square",
+                  "minus",
+                ][i]
+              }
+            />
+            {type}
+          </button>
+        ))}
+        <h3>Navigation</h3>
         {["header", "footer"].map((t) => (
           <label key={t}>
             <input type="checkbox" name={t} defaultChecked={item[t]} /> Show in{" "}
             {t}
           </label>
         ))}
-      </div>
-      <div className="blockTools">
-        {["Heading", "Text", "Image", "Button", "Divider"].map((type) => (
-          <button
-            type="button"
-            key={type}
-            className="outline"
-            onClick={() => {
-              toggle(false);
-              set([
-                ...blocks,
-                { type, width: 4, text: "", href: "", id: randomId() },
-              ]);
-            }}
-          >
-            + {type}
-          </button>
-        ))}
-        <button type="button" onClick={() => toggle(!preview)}>
-          {preview ? "Edit blocks" : "Preview"}
-        </button>
-      </div>
-      {preview ? (
-        <Grid blocks={blocks} preview />
-      ) : (
-        <div className="blockGrid">
-          {blocks.map((b, i) => (
-            <div
-              className={"piece span" + b.width}
-              key={b.id}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const src = e.dataTransfer.getData("application/x-block");
-                if (src) move(+src, i);
-              }}
-            >
-              <div className="blockTools">
-                <b
-                  draggable
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("application/x-block", String(i))
-                  }
-                >
-                  <Fa name="grip-vertical" /> {b.type}
-                </b>
-                {[-1, 1].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-label={n < 0 ? "Move earlier" : "Move later"}
-                    className="outline"
-                    disabled={!blocks[i + n]}
-                    onClick={() => move(i, i + n)}
-                  >
-                    <Fa name={n < 0 ? "arrow-left" : "arrow-right"} />
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  aria-label="Remove block"
-                  className="outline"
-                  onClick={() => set(blocks.filter((x) => x !== b))}
-                >
-                  <Fa name="trash" />
-                </button>
-              </div>
-              <label>
-                Width
-                <select
-                  value={b.width}
-                  onChange={(e) => patch(b.id, { width: +e.target.value })}
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option value={n} key={n}>
-                      {n * 25}%
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {b.type === "Image" && (
-                <Picture
-                  title="Block image"
-                  value={b.image}
-                  onChange={(image) => patch(b.id, { image })}
-                />
-              )}
-              {b.type !== "Divider" && (
-                <label>
-                  {b.type === "Image" ? "Alt text" : b.type}
-                  <textarea
-                    rows={b.type === "Text" ? 4 : 1}
-                    value={b.text}
-                    maxLength={5000}
-                    onChange={(e) => patch(b.id, { text: e.target.value })}
-                  />
-                </label>
-              )}
-              {b.type === "Button" && (
-                <label>
-                  Link
-                  <input
-                    value={b.href}
-                    required
-                    onChange={(e) => patch(b.id, { href: e.target.value })}
-                  />
-                </label>
-              )}
-            </div>
-          ))}
+      </aside>
+      <div
+        className="paperArea"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => drop(e, blocks.length)}
+      >
+        <div className="custom wrap">
+          <h1>{title || "Untitled page"}</h1>
+          <Grid blocks={blocks} preview edit={preview ? null : edit} />
+          {!preview && <div className="dropZone">Drop an element here</div>}
         </div>
-      )}
-    </>
+      </div>
+      <aside className="piece">
+        <h3>Properties</h3>
+        {b ? (
+          <div key={b.id}>
+            <div className="blockTools">
+              <strong>{b.type}</strong>
+              {[-1, 1].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="outline"
+                  disabled={!blocks[index + n]}
+                  aria-label={n < 0 ? "Move earlier" : "Move later"}
+                  onClick={() => move(index, index + n)}
+                >
+                  <Fa name={n < 0 ? "arrow-left" : "arrow-right"} />
+                </button>
+              ))}
+              <button
+                type="button"
+                className="outline"
+                aria-label="Remove block"
+                onClick={() => {
+                  set(blocks.filter((o) => o !== b));
+                  select(Math.max(index - 1, 0));
+                }}
+              >
+                <Fa name="trash" />
+              </button>
+            </div>
+            <label>
+              Width
+              <select
+                value={b.width}
+                onChange={(e) => patch({ width: +e.target.value })}
+              >
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n * 25}%
+                  </option>
+                ))}
+              </select>
+            </label>
+            {b.type === "Image" && (
+              <Picture
+                title="Block image"
+                value={b.image}
+                onChange={(image) => patch({ image })}
+              />
+            )}
+            {b.type !== "Divider" && (
+              <label>
+                {b.type === "Image" ? "Alt text" : b.type}
+                <textarea
+                  rows={5}
+                  value={b.text}
+                  maxLength={5000}
+                  onChange={(e) => patch({ text: e.target.value })}
+                />
+              </label>
+            )}
+            {b.type === "Button" && (
+              <label>
+                Link
+                <input
+                  value={b.href}
+                  onChange={(e) => patch({ href: e.target.value })}
+                />
+              </label>
+            )}
+            <label>
+              Alignment
+              <select
+                value={b.align || "left"}
+                onChange={(e) => patch({ align: e.target.value })}
+              >
+                {["left", "center", "right"].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+            {["color", "background"].map((k) => (
+              <label key={k}>
+                {k === "color" ? "Text color" : "Background"}
+                <input
+                  type="color"
+                  value={b[k] || (k === "color" ? "#15382c" : "#ffffff")}
+                  onChange={(e) => patch({ [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p>Select an element on the page.</p>
+        )}
+      </aside>
+    </form>
   );
 }

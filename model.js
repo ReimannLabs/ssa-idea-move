@@ -1,3 +1,4 @@
+import { parts } from "./furniture.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -66,8 +67,10 @@ export function mount(host, data, fallback) {
     floors[id].userData = { badge, pos: new T.Vector3(x, 0.3, z) };
   }
   // Batch the architectural trim by finish.
-  const groups = new Map();
-  for (const { x, z, u, v, l, type } of data.segments) {
+  const groups = new Map(),
+    paint = [],
+    furniture = [];
+  for (const { x, z, u, v, l, type, room, key } of data.segments) {
     function box(
       color,
       bottom,
@@ -91,6 +94,17 @@ export function mount(host, data, fallback) {
       frame = 0x355c55;
     if (type === "wall") {
       box(0xf9f6e8, 0, 8.9, 0.65, l + 0.63);
+      const finish = mesh(
+        new T.BoxGeometry(l, 8.4, 0.035)
+          .rotateY(-Math.atan2(v, u))
+          .translate(
+            x + (u * l) / 2 - v * 0.338,
+            4.68,
+            z + (v * l) / 2 + u * 0.338,
+          ),
+        0xf9f6e8,
+      );
+      paint.push({ finish, room, key });
       box(frame, 8.9, 0.15, 0.69, l + 0.65);
       box(0x51746b, 0, 0.48, 0.72, l + 0.66);
     } else {
@@ -145,6 +159,32 @@ export function mount(host, data, fallback) {
   controls.addEventListener("change", draw);
   resize();
   return {
+    furnish({ objects, colors }) {
+      for (const { finish, room, key } of paint)
+        finish.material.color.set(colors[key] || colors[room] || 0xf9f6e8);
+      for (const m of furniture.splice(0)) {
+        scene.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+      const batches = new Map();
+      for (const o of objects)
+        for (const { x, y, z, c, a, b, h } of parts(o)) {
+          const g = new T.BoxGeometry(a, h, b)
+            .translate(x, y + h / 2, z)
+            .rotateY((-o.angle * Math.PI) / 180)
+            .translate(o.x, 0, o.z);
+          if (!batches.has(c)) batches.set(c, []);
+          batches.get(c).push(g);
+        }
+      for (const [color, parts] of batches) {
+        furniture.push(mesh(mergeGeometries(parts), color));
+        parts.forEach((p) => p.dispose());
+      }
+      for (const m of Object.values(floors))
+        m.userData.badge.hidden = !!objects.length;
+      draw();
+    },
     highlight(id) {
       for (const [key, m] of Object.entries(floors)) {
         m.material.color.setHex(

@@ -1,3 +1,4 @@
+import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
   defaults,
   Site,
@@ -20,6 +21,7 @@ import "@fontsource-variable/roboto";
 import "@fontsource-variable/roboto-slab";
 import "./style.css";
 import "./studio.css";
+import "./layout.css";
 import {
   Pause,
   Play,
@@ -78,7 +80,7 @@ const date = (t) =>
     day: "numeric",
     year: "numeric",
   });
-function Header({ path, projects, pages }) {
+function Header({ path, projects, pages, docs }) {
   const active = path.startsWith("/updates/")
     ? "/updates"
     : path.startsWith("/survey/")
@@ -95,6 +97,8 @@ function Header({ path, projects, pages }) {
             ["/", "Home"],
             ["/updates", "Updates"],
             ["/surveys", "Surveys"],
+            ["/designs", "Space proposals"],
+            ...(docs.length ? [["/documents", "Documents"]] : []),
             ...pages
               .filter((p) => p.header)
               .map((p) => ["/page/" + p.id, p.title]),
@@ -585,6 +589,8 @@ function Public() {
   }, []);
   const pages = data?.filter((i) => i.kind === "page") || [],
     site = data?.find((i) => i.kind === "site");
+  const docs = data?.filter((i) => i.kind === "document") || [],
+    doc = docs.find((d) => path === "/document/" + d.id);
   const custom = pages.find((p) => path === "/page/" + p.id);
   const projects = data?.filter((i) => i.kind === "project") ?? [];
   const updates = data?.filter((i) => i.kind === "update") ?? [];
@@ -595,10 +601,30 @@ function Public() {
   );
   return (
     <>
-      <Header pages={pages} path={path} projects={projects} />
+      <Header docs={docs} pages={pages} path={path} projects={projects} />
       <main>
         <ErrorText error={error} />
-        {custom ? (
+        {path === "/designs" ? (
+          <Gallery />
+        ) : path === "/terms" || path === "/privacy" ? (
+          <Policy privacy={path === "/privacy"} />
+        ) : path === "/documents" ? (
+          <section className="page reading">
+            <h1>Documents</h1>
+            {docs.map((d) => (
+              <a className="card" key={d.id} href={"/document/" + d.id}>
+                {d.title}
+              </a>
+            ))}
+          </section>
+        ) : doc ? (
+          <section className="wrap publicDoc">
+            <h1>{doc.title}</h1>
+            <React.Suspense fallback={<p>Loading…</p>}>
+              <Document readOnly item={doc} />
+            </React.Suspense>
+          </section>
+        ) : custom ? (
           <section className="wrap custom">
             <h1>{custom.title}</h1>
             <Grid blocks={custom.blocks} />
@@ -716,6 +742,10 @@ function Public() {
                 </a>
               ))}
           </div>
+          <div className="row">
+            <a href="/terms">Terms of use</a>
+            <a href="/privacy">Privacy policy</a>
+          </div>
           This independent website is created and managed by a current D.C.
           Everest Idea School student. It is unaffiliated with D.C. Everest, and
           its content does not represent the district or Idea School. The
@@ -759,6 +789,8 @@ function Admin() {
     filter("");
     index(board);
     expand(full);
+    if (i.kind === "document" || (!i.kind && kind === "document"))
+      collapse(true);
     if (i.kind) select(i.kind);
     inspect(null);
     say("");
@@ -795,9 +827,16 @@ function Admin() {
   }
   useEffect(() => {
     run();
+    const narrow = matchMedia("(max-width:760px)");
+    const fold = () => {
+      if (narrow.matches) collapse(true);
+    };
+    fold();
+    narrow.addEventListener("change", fold);
+    return () => narrow.removeEventListener("change", fold);
   }, []);
   const upload = ["file", "response"].includes(kind),
-    publish = ["update", "form", "page"].includes(kind);
+    publish = ["update", "form", "page", "document"].includes(kind);
   function submit(e) {
     e.preventDefault();
     const f = new FormData(e.currentTarget),
@@ -994,17 +1033,21 @@ function Admin() {
             <section>
               <ErrorText error={error} />
               <p role="status">{notice}</p>
+              {kind === "site" && <h1>Site settings</h1>}
               {kind === "site" ? (
-                <Site
-                  site={items.find((i) => i.kind === "site")}
-                  busy={busy}
-                  save={(v) =>
-                    run(async () => {
-                      await api("admin/save", v);
-                      return "Settings saved";
-                    })
-                  }
-                />
+                <>
+                  <Site
+                    site={items.find((i) => i.kind === "site")}
+                    busy={busy}
+                    save={(v) =>
+                      run(async () => {
+                        await api("admin/save", v);
+                        return "Settings saved";
+                      })
+                    }
+                  />
+                  <Usage items={items} />
+                </>
               ) : kind === "space" ? (
                 <Space />
               ) : review ? (
@@ -1022,11 +1065,18 @@ function Admin() {
                     })
                   }
                 />
+              ) : edit && kind === "page" ? (
+                <PageBuilder
+                  key={edit.id || "new"}
+                  item={edit}
+                  busy={busy}
+                  submit={submit}
+                  cancel={() => open(null)}
+                  error={error}
+                />
               ) : edit ? (
                 <form
-                  className={
-                    "page editForm " + (kind === "page" ? "pageBuilder" : kind)
-                  }
+                  className={"page editForm " + kind}
                   key={edit.id || kind}
                   onSubmit={submit}
                 >
@@ -1086,8 +1136,6 @@ function Admin() {
                         <React.Suspense fallback={<p>Loading editor…</p>}>
                           <Document item={edit} />
                         </React.Suspense>
-                      ) : kind === "page" ? (
-                        <PageBuilder item={edit} />
                       ) : (
                         <label>
                           {
@@ -1313,11 +1361,13 @@ function Admin() {
                           (i.published ? (
                             <a
                               href={
-                                (kind === "page"
-                                  ? "/page/"
-                                  : kind === "form"
-                                    ? "/survey/"
-                                    : "/updates/") + i.id
+                                (kind === "document"
+                                  ? "/document/"
+                                  : kind === "page"
+                                    ? "/page/"
+                                    : kind === "form"
+                                      ? "/survey/"
+                                      : "/updates/") + i.id
                               }
                             >
                               View published page
@@ -1361,6 +1411,7 @@ function Admin() {
   );
 }
 const liveId = new URLSearchParams(location.search).get("live");
+recordVisit();
 createRoot(document.getElementById("root")).render(
   location.pathname === "/admin" ? (
     liveId ? (

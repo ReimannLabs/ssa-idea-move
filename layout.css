@@ -1,0 +1,489 @@
+body:has(.composer) {
+  overflow: hidden;
+}
+.dashboard .composer {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  background: #edf2ef;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr) 282px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1px;
+}
+.composer .composeBar {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: white;
+  padding: 12px 20px;
+  box-shadow: 0 1px 8px #12231a0d;
+  flex-wrap: wrap;
+}
+.composer .composeBar > input {
+  width: min(32vw, 440px);
+  margin: 0 auto 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.composer .composeBar label {
+  margin: 0;
+}
+.composer aside,
+.paperArea {
+  overflow: auto;
+  min-width: 0;
+}
+.composer aside {
+  background: white;
+  padding: 20px 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.composer .palette button {
+  width: 100%;
+  justify-content: flex-start;
+  cursor: grab;
+  margin-bottom: 10px;
+}
+.composer h3 {
+  font-size: 16px;
+  margin: 0 0 18px;
+}
+.composer .palette h3:not(:first-child) {
+  margin-top: 32px;
+}
+.composer .piece button {
+  min-width: 32px;
+}
+.composer .paperArea {
+  padding: 22px;
+}
+.composer .custom {
+  background: white;
+  width: 100%;
+  min-height: 100%;
+  padding: 5%;
+  box-shadow: 0 4px 15px #19382e0a;
+}
+.composer .custom h1 {
+  font:
+    650 36px "Roboto Slab Variable",
+    serif;
+}
+.composer .preview,
+.composer.preview .paperArea {
+  grid-column: 1/-1;
+}
+.composer.preview aside {
+  display: none;
+}
+.canvasBlock {
+  cursor: grab;
+  position: relative;
+  outline: 1px dashed #89ac9a;
+  min-height: 52px;
+}
+.canvasBlock > * {
+  pointer-events: none;
+}
+.canvasBlock.chosen {
+  outline: 2px solid #00764d;
+  outline-offset: 3px;
+}
+.canvasBlock:hover {
+  background: #ebf7f2;
+}
+.emptyBlock {
+  display: block;
+  color: #627d71;
+  padding: 12px;
+}
+.dropZone {
+  text-align: center;
+  color: #507467;
+  border: 1px dashed #86ae9f;
+  border-radius: 10px;
+  padding: 28px;
+}
+.custom .blockGrid h2,
+.custom .blockGrid p {
+  color: inherit;
+  display: block;
+  margin: 0;
+}
+.custom .blockGrid .btn {
+  display: inline-flex;
+}
+.custom .blockGrid > div {
+  padding: 10px;
+}
+.dashboard .workspace > section:has(.writer) {
+  padding: 18px 24px;
+  background: #eef3f1;
+  width: 100%;
+  max-width: none;
+}
+.dashboard .workspace > section > .editForm.document {
+  max-width: 1120px;
+}
+.editForm.document > h2 {
+  display: none;
+}
+.editForm.document > label:has([name="title"]) {
+  margin: 0 0 10px;
+  font-size: 0;
+}
+.editForm.document [name="title"] {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #fff;
+  box-shadow: 0 2px 8px #1025190c;
+  border: 1px solid #d8e5dc;
+  border-radius: 13px;
+  padding: 9px;
+}
+.ribbon .blockTools {
+  gap: 4px;
+}
+.ribbon .blockTools + .blockTools {
+  border-top: 1px solid #edf0ee;
+  padding-top: 5px;
+  margin-top: 6px;
+}
+.ribbon .fontTools {
+  gap: 4px;
+}
+.ribbon .blockTools button,
+.ribbon .blockTools select,
+.ribbon .blockTools input {
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 7px;
+  margin: 0;
+  font-size: 13px;
+  width: auto;
+  max-width: 156px;
+}
+.ribbon .blockTools input[type="color"] {
+  width: 34px;
+  padding: 3px;
+}
+.ribbon .blockTools button {
+  min-width: 32px;
+  box-shadow: none;
+}
+.ribbon button.outline {
+  border: 0;
+}
+.ribbon button.outline:hover {
+  background: #e5f2ea;
+  color: var(--green);
+}
+.writer > .row {
+  max-width: 816px;
+  margin: 12px auto;
+}
+.dashboard .writer .tiptap,
+.publicDoc .tiptap {
+  box-sizing: border-box;
+  min-height: 1056px;
+  margin: auto;
+  max-width: 816px;
+  background: white;
+  box-shadow: 0 2px 8px #19291d0b;
+  border: 1px solid #d6dfda;
+  border-radius: 2px;
+  padding: clamp(24px, 6vw, 88px);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.writer .tiptap:focus {
+  outline: 1px solid #a7c5b6;
+}
+.tiptap a,
+.reading p a {
+  display: inline;
+  text-decoration: underline;
+}
+.tiptap img {
+  max-width: 100%;
+}
+.tiptap table,
+.metrics table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tiptap td,
+.tiptap th,
+.metrics td,
+.metrics th {
+  padding: 9px;
+  border: 1px solid #cbdad2;
+  text-align: left;
+}
+.tiptap [data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+}
+.tiptap [data-type="taskItem"] {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tiptap [type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.tiptap pre {
+  white-space: pre-wrap;
+}
+.publicDoc {
+  padding-block: 42px;
+  max-width: 816px;
+}
+.publicDoc button {
+  margin: 18px 0;
+}
+.dashboard .preferences {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 20px;
+  align-items: start;
+}
+.dashboard .workspace > section > .preferences {
+  max-width: none;
+}
+.prefPanel,
+.arrange > div {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  overflow: auto;
+}
+.preferences > button {
+  justify-self: start;
+}
+.metrics {
+  margin-top: 24px;
+}
+.metrics details {
+  margin-top: 18px;
+}
+.meters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+}
+.meters div {
+  padding: 14px;
+  background: #eff6f1;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.meters strong {
+  display: block;
+  font-size: 20px;
+  color: #094e37;
+  margin-top: 7px;
+}
+.versionBar,
+.coords {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.versionBar label {
+  margin: 0;
+  flex: 1;
+  min-width: 155px;
+}
+.versionBar input,
+.versionBar select,
+.arrange input,
+.arrange select {
+  max-width: 100%;
+  margin: 6px 0 0;
+  padding: 8px;
+  min-width: 0;
+}
+.space .versionBar button,
+.space .arrange button {
+  border: 1px solid var(--line);
+}
+.space .versionBar button:first-of-type,
+.space .arrange > div:nth-child(2) button {
+  background: #006041;
+  color: white;
+}
+.arrange {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.coords label {
+  flex: 1;
+  min-width: 60px;
+  margin: 0;
+}
+.arrange input[type="color"] {
+  padding: 2px;
+  height: 38px;
+}
+.arrange h3 {
+  margin-top: 0;
+}
+.movable {
+  cursor: move;
+  touch-action: none;
+}
+.space .studio {
+  margin-top: 16px;
+}
+@media (max-width: 1040px) {
+  .dashboard .composer {
+    grid-template-columns: 155px minmax(0, 1fr) 230px;
+  }
+  .dashboard .preferences,
+  .arrange {
+    grid-template-columns: 1fr;
+  }
+  .dashboard .composer .paperArea {
+    padding: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .dashboard .composer {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 32vh);
+  }
+  .dashboard .composer.preview {
+    grid-template-rows: auto 1fr;
+  }
+  .composer .composeBar {
+    padding: 7px;
+    gap: 6px;
+  }
+  .composer .composeBar > input {
+    order: -1;
+    width: 100%;
+  }
+  .composer .palette {
+    display: flex;
+    overflow: auto;
+    gap: 6px;
+    padding: 8px;
+    align-items: center;
+  }
+  .composer .palette h3 {
+    display: none;
+  }
+  .composer .palette button,
+  .composer .palette label {
+    width: auto;
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .composer .piece {
+    padding: 12px;
+  }
+  .ribbon {
+    position: static;
+  }
+  .dashboard .workspace > section:has(.writer) {
+    padding: 12px 8px;
+  }
+  .dashboard .writer .tiptap {
+    padding: 16px;
+  }
+  .dashboard .workspace > section > .preferences {
+    display: block;
+  }
+  .prefPanel {
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+}
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  header,
+  footer,
+  .dashboard > .bar,
+  .workspace > nav,
+  .ribbon,
+  .writer > .row,
+  .editForm.document > .row,
+  .editForm.document > label:not(:has([name="title"])),
+  .toasts,
+  .publicDoc button,
+  .workspace [role="status"] {
+    display: none !important;
+  }
+  body,
+  .dashboard .workspace,
+  .dashboard .workspace > section,
+  .dashboard .writer .tiptap,
+  .publicDoc .tiptap,
+  .publicDoc {
+    display: block !important;
+    background: white !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .tiptap tr,
+  .tiptap img {
+    break-inside: avoid;
+  }
+}
+@media (max-width: 760px) {
+  .dashboard:not(.collapsed) .workspace > section {
+    grid-column: 2;
+  }
+  .dashboard:not(.collapsed) .workspace > nav {
+    z-index: 9;
+  }
+  .composer .composeBar label {
+    font-size: 13px;
+  }
+}
+.writer .tiptap h1,
+.writer .tiptap h2,
+.writer .tiptap h3,
+.publicDoc .tiptap h1,
+.publicDoc .tiptap h2,
+.publicDoc .tiptap h3 {
+  display: block;
+  margin: 1em 0 0.5em;
+}
+.dashboard .workspace .editForm.document > .row:last-child {
+  position: sticky;
+  bottom: 0;
+  background: #eef3f1;
+  z-index: 3;
+}
+.publicDoc .tiptap p {
+  margin: 0 0 8px;
+}

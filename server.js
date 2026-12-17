@@ -1,3 +1,4 @@
+import { usage, designs } from "./planning.js";
 import { compress, extra, extraKinds, installStudio } from "./studio.js";
 import { writeFile } from "node:fs/promises";
 import { decodePlan } from "./space.js";
@@ -41,6 +42,7 @@ function save(kind, body, id = randomUUID()) {
 const app = express(),
   sessions = new Map();
 app.disable("x-powered-by");
+const metrics = usage(app, db, dir);
 app.use((req, res, next) => {
   res.set({
     "Content-Security-Policy":
@@ -75,7 +77,7 @@ const wrongCodes = new Map();
 app.get("/api/public", (req, res) =>
   res.json(
     list(
-      "kind IN ('update','form','project','page','site') AND json_extract(body,'$.published')=1",
+      "kind IN ('update','form','project','page','site','document') AND json_extract(body,'$.published')=1",
     ).map((i) => (i.kind === "project" ? publicProject(i) : safeItem(i))),
   ),
 );
@@ -157,6 +159,8 @@ const authenticated = (req, res, next) =>
   sessions.get(token(req)) > Date.now()
     ? next()
     : res.status(401).json({ error: "Please sign in." });
+metrics(authenticated, limit);
+designs(app, db, authenticated);
 installStudio(app, db, authenticated, list);
 installBoards(app, db, get, save, authenticated);
 app.use("/api/admin", authenticated);
@@ -240,7 +244,8 @@ app.post("/api/admin/save", (req, res) => {
         questions: kind === "form" ? questions : undefined,
         published:
           kind === "site" ||
-          (["update", "page", "form"].includes(kind) && published === true),
+          (["update", "page", "form", "document"].includes(kind) &&
+            published === true),
       },
       kind === "site" ? "site" : id || undefined,
     ),

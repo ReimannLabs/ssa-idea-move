@@ -1,3 +1,5 @@
+import { catalog } from "./furniture.js";
+import { usePlan, Versions, Arrange, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
 import { Fa } from "./Icons.jsx";
 import "./space.css";
@@ -6,6 +8,7 @@ import "./space.css";
 function layout(data) {
   const segments = [];
   for (const [id, , , points, holes] of data.rooms) {
+    let n = 0;
     points.forEach(([x, z], edge) => {
       const [a, b] = points[(edge + 1) % points.length],
         length = Math.hypot(a - x, b - z),
@@ -20,6 +23,8 @@ function layout(data) {
             u,
             v,
             l: to - from,
+            room: id,
+            key: type === "wall" ? id + "-" + ++n : id,
             type,
           });
         from = to;
@@ -40,11 +45,26 @@ function layout(data) {
     depth: Math.max(...vertices.map((p) => p[1])),
   };
 }
-function Plan({ data, active, select }) {
+function Plan({ data, active, select, state, readOnly }) {
+  const room = data.rooms.find((r) => r[0] === active);
+  let view = [-4, -3, data.width + 8, data.depth + 6];
+  if (room) {
+    const xs = room[3].map((p) => p[0]),
+      zs = room[3].map((p) => p[1]);
+    const left = Math.min(...xs),
+      top = Math.min(...zs);
+    view = [
+      left - 3,
+      top - 3,
+      Math.max(...xs) - left + 6,
+      Math.max(...zs) - top + 6,
+    ];
+  }
+
   return (
     <svg
       className="floor"
-      viewBox={`-4 -3 ${data.width + 8} ${data.depth + 6}`}
+      viewBox={view.join(" ")}
       aria-label="Floor plan of five classrooms and the central hall"
     >
       <polygon points={data.hall.join(" ")} fill="#eee4cf" />
@@ -56,24 +76,34 @@ function Plan({ data, active, select }) {
         {data.hallLabel}
       </text>
       {data.rooms.map(([id, size, [x, z], points]) => (
-        <g key={id} onClick={() => select(id)} className="floorRoom">
+        <g
+          key={id}
+          onClick={() => select(id === active ? "" : id)}
+          className="floorRoom"
+        >
           <polygon
             points={points.join(" ")}
             fill={id === active ? "#abdac6" : "#e0efe9"}
           />
-          <text x={x} y={z - 0.25} fontWeight="700" fontSize="2.45">
-            Room {id}
-          </text>
-          <text x={x} y={z + 2.6} fontSize="1.68">
-            {size}
-          </text>
+          {!state.plan.objects.length && (
+            <>
+              <text x={x} y={z - 0.25} fontWeight="700" fontSize="2.45">
+                Room {id}
+              </text>
+              <text x={x} y={z + 2.6} fontSize="1.68">
+                {size}
+              </text>
+            </>
+          )}
         </g>
       ))}
-      {data.segments.map(({ x, z, u, v, l, type }, i) => (
+      {data.segments.map(({ x, z, u, v, l, type, key, room }, i) => (
         <g
           key={i}
           transform={`translate(${x} ${z}) rotate(${(Math.atan2(v, u) * 180) / Math.PI})`}
-          stroke="#213d37"
+          stroke={
+            state.plan.colors[key] || state.plan.colors[room] || "#213d37"
+          }
           fill="none"
         >
           {type === "wall" ? (
@@ -92,6 +122,7 @@ function Plan({ data, active, select }) {
           )}
         </g>
       ))}
+      <Symbols state={state} data={data} readOnly={readOnly} />
       <g transform="translate(1 17)" fontSize="1.45">
         <path
           d="M0 0h10M0 -1v2M5 -.6v1.2M10 -1v2"
@@ -105,7 +136,10 @@ function Plan({ data, active, select }) {
     </svg>
   );
 }
-export function Space() {
+export function Space({ shared }) {
+  const state = usePlan(shared);
+  const latest = useRef();
+  latest.current = state;
   const [data, set] = useState(),
     [mode, show] = useState("3D"),
     [active, select] = useState(""),
@@ -114,6 +148,10 @@ export function Space() {
   const frame = useRef(),
     viewer = useRef();
   useEffect(() => {
+    if (shared) {
+      set(layout(shared.layout));
+      return;
+    }
     fetch("/api/admin/space")
       .then((r) => {
         if (!r.ok) throw Error();
@@ -138,6 +176,7 @@ export function Space() {
         if (!disposed) {
           viewer.current = mount(frame.current, data, fallback);
           viewer.current.highlight(active);
+          viewer.current.furnish(latest.current.plan);
           loaded(true);
         }
       })
@@ -150,6 +189,9 @@ export function Space() {
     };
   }, [mode, data]);
   useEffect(() => viewer.current?.highlight(active), [active]);
+  useEffect(() => {
+    viewer.current?.furnish(state.plan);
+  }, [state.plan.objects, state.plan.colors]);
   if (data === null)
     return (
       <div className="space">
@@ -196,7 +238,7 @@ export function Space() {
   return (
     <div className="space">
       <div className="spaceHeading">
-        <h1>Our new space</h1>
+        <h1>{shared ? shared.name : "Our new space"}</h1>
         <div className="switcher">
           {["3D", "2D"].map((m) => (
             <button
@@ -214,6 +256,7 @@ export function Space() {
         </div>
       </div>
       {notice && <p role="status">{notice}</p>}
+      {data && !shared && <Versions state={state} />}
       {data ? (
         <div className="studio">
           <div className="scene">
@@ -239,12 +282,20 @@ export function Space() {
                 </div>
               </>
             ) : (
-              <Plan data={data} active={active} select={select} />
+              <Plan
+                state={state}
+                readOnly={!!shared}
+                data={data}
+                active={active}
+                select={select}
+              />
             )}
           </div>
           <aside>
             <h2>Five classrooms</h2>
-            <p>Choose a room to highlight it in either view.</p>
+            <p>
+              Select a room to focus the plan. Select again for the full view.
+            </p>
             {data.rooms.map(([id, size]) => (
               <button
                 key={id}
@@ -258,12 +309,28 @@ export function Space() {
             <p>
               {mode === "3D"
                 ? "Drag to rotate. Pinch to zoom or use the controls."
-                : "Blue lines mark window openings. Arcs show door clearances."}
+                : shared
+                  ? "Blue lines mark windows."
+                  : "Drag furniture to move it. Gold dots show ceiling power."}
             </p>
           </aside>
         </div>
       ) : (
         !notice && "Loading layout…"
+      )}
+      {data && !shared && <Arrange active={active} state={state} data={data} />}
+      {shared && (
+        <p>
+          {shared.objects.length} items ·{" "}
+          {Object.entries(catalog)
+            .map(([key, [name]]) => [
+              name,
+              shared.objects.filter((o) => o.kind === key).length,
+            ])
+            .filter(([, n]) => n)
+            .map(([name, n]) => name + " × " + n)
+            .join(" · ")}
+        </p>
       )}
       <p className="spaceNote">
         Planning model based on the original drawings. Room letters are for
