@@ -1,4 +1,9 @@
-import { placement, mounted, mountPoint } from "./placement.js";
+import {
+  translateSelection,
+  placement,
+  mounted,
+  mountPoint,
+} from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
 import { dimensions, parts } from "./furniture.js";
 const base = "/api/admin/designs";
@@ -27,9 +32,37 @@ export function usePlan(shared, data, active) {
     [list, reload] = useState([]),
     [error, warn] = useState(""),
     [dirty, mark] = useState(false),
-    [selected, pick] = useState(-1),
+    [selection, setSelection] = useState([]),
+    [multi, setMulti] = useState(false),
     [busy, wait] = useState(shared ? "" : "Loading"),
     [dragging, drag] = useState(false);
+  const selected = selection.at(-1) ?? -1;
+  function pick(i) {
+    setSelection(i < 0 ? [] : [i]);
+    if (i < 0) setMulti(false);
+  }
+  function toggleItem(i) {
+    setSelection((ids) =>
+      ids.includes(i) ? ids.filter((j) => j !== i) : [...ids, i],
+    );
+  }
+  function begin(i, event) {
+    event.preventDefault();
+    document.activeElement?.blur?.();
+    if (multi || event.shiftKey || event.ctrlKey || event.metaKey) {
+      toggleItem(i);
+      return false;
+    }
+    if (!selection.includes(i)) pick(i);
+    return true;
+  }
+  const dragOrigin = useRef();
+  function shift(dx, dz, group, origin = live.current.objects) {
+    const objects = [...live.current.objects];
+    const moved = translateSelection(origin, selection, dx, dz, data);
+    selection.forEach((index, j) => (objects[index] = moved[j]));
+    commit({ objects }, group);
+  }
   const history = useRef({ past: [], future: [] }),
     lock = useRef(false),
     live = useRef(plan);
@@ -127,6 +160,7 @@ export function usePlan(shared, data, active) {
     );
   }
   function endDrag() {
+    dragOrigin.current = null;
     history.current.group = null;
     drag(false);
   }
@@ -214,6 +248,13 @@ export function usePlan(shared, data, active) {
     walls,
     setWalls,
     selected,
+    selection,
+    setSelection,
+    begin,
+    multi,
+    setMulti,
+    toggleItem,
+    shift,
     pick,
     busy,
     dirty,
@@ -227,12 +268,27 @@ export function usePlan(shared, data, active) {
     canUndo: !!history.current.past.length,
     canRedo: !!history.current.future.length,
     startDrag() {
+      dragOrigin.current = live.current.objects;
       history.current.group = null;
       drag(true);
     },
     endDrag,
     move(i, point, data, free) {
       const o = live.current.objects[i];
+      if (o && selection.length > 1 && selection.includes(i)) {
+        const snap = (n) => (free || !grid ? n : Math.round(n / grid) * grid);
+        // A mounted anchor can move less than the pointer. Always measure from pointer-down.
+        const origin = dragOrigin.current || live.current.objects;
+        if (selection.every((j) => origin[j]))
+          shift(
+            snap(point.x) - origin[i].x,
+            snap(point.z) - origin[i].z,
+            "drag" + i,
+            origin,
+          );
+
+        return;
+      }
       if (o && mounted(o.kind)) {
         const hit = mountPoint(o, point, data, free ? 0 : grid, active);
         if (hit) update(i, hit.pos, "drag" + i);
@@ -258,7 +314,7 @@ export function Symbols({ state, data, readOnly }) {
           const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
             e.currentTarget.ownerSVGElement.getScreenCTM().inverse(),
           );
-          state.pick(i);
+          if (!state.begin(i, e)) return;
           state.startDrag();
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = {
@@ -329,14 +385,15 @@ export function Symbols({ state, data, readOnly }) {
               strokeWidth=".09"
             />
           ))}
-        {state.selected === i && (
+        {state.selection.includes(i) && (
           <rect
             x={-w / 2 - 0.2}
             y={-d / 2 - 0.2}
             width={w + 0.4}
             height={d + 0.4}
             fill="none"
-            stroke="#017e55"
+            stroke="#0062cb"
+            pointerEvents="none"
             strokeWidth=".32"
           />
         )}
@@ -371,7 +428,7 @@ export function SnapTools({ state, data }) {
         />{" "}
         Snap to walls
       </label>
-      {item && (
+      {item && state.selection.length === 1 && (
         <button
           disabled={!state.grid && !state.walls}
           onClick={() => state.move(state.selected, item, data, false)}

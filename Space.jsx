@@ -142,13 +142,31 @@ function Plan({ data, active, select, state, readOnly }) {
             </>
           ) : (
             <path
-              stroke="#298799"
+              stroke={state.plan.colors[room] || "#298799"}
               strokeWidth=".18"
               d={`M0 -.28H${l}M0 .28H${l}`}
             />
           )}
         </g>
       ))}
+      {/* Draw the inward half last so a shared wall shows both room finishes. */}
+      {data.segments.map(
+        ({ x, z, u, v, l, type, key, room }, i) =>
+          type !== "door" && (
+            <path
+              key={i}
+              pointerEvents="none"
+              transform={`translate(${x} ${z}) rotate(${(Math.atan2(v, u) * 180) / Math.PI})`}
+              d={type === "wall" ? "M0 .165H" + l : "M0 .28H" + l}
+              stroke={
+                state.plan.colors[key] ||
+                state.plan.colors[room] ||
+                (type === "wall" ? "#213d37" : "#298799")
+              }
+              strokeWidth={type === "wall" ? 0.33 : 0.18}
+            />
+          ),
+      )}
       <Symbols state={state} data={data} readOnly={readOnly} />
       <g transform="translate(1 17)" fontSize="1.45">
         <path
@@ -211,7 +229,7 @@ export function Space({ shared, onClose }) {
             shared ? null : latest,
           );
           viewer.current.highlight(latest.current.active);
-          viewer.current.selection(latest.current.selected);
+          viewer.current.selection(latest.current.selection);
           viewer.current.furnish(latest.current.plan);
           viewer.current.grid(latest.current.grid);
           loaded(true);
@@ -232,7 +250,10 @@ export function Space({ shared, onClose }) {
   useEffect(() => {
     viewer.current?.furnish(state.plan);
   }, [state.plan.objects, state.plan.colors]);
-  useEffect(() => viewer.current?.selection(state.selected), [state.selected]);
+  useEffect(
+    () => viewer.current?.selection(state.selection),
+    [state.selection],
+  );
   if (data === null)
     return (
       <div className="space">

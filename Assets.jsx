@@ -181,7 +181,23 @@ export const AssetIcon = React.memo(function AssetIcon({ kind, spin = false }) {
     </svg>
   );
 });
+const categories = {
+  "Desks & cubicles": ["desk", "station", "advisor", "pair", "island", "cube"],
+  "Tables & counters": [
+    "round",
+    "mobile",
+    "low",
+    "meeting",
+    "counter",
+    "bench",
+  ],
+  Seating: ["seat", "blue", "armchair", "sofa"],
+  Storage: ["shelf", "drawers", "cupboard", "locker", "bins", "peg"],
+  "Displays & boards": ["wall", "rolling", "board"],
+  "Maker equipment": ["x1c", "laser", "printer"],
+};
 export function Assets({ add, disabled }) {
+  const [category, filter] = useState("");
   const [tip, display] = useState(null),
     [query, search] = useState("");
   const timer = useRef(),
@@ -211,11 +227,17 @@ export function Assets({ add, disabled }) {
       window.removeEventListener("resize", leave);
     };
   }, []);
-  const keys = Object.keys(catalog).filter((k) =>
-    (catalog[k][0] + " " + assetName(k))
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const sections = Object.entries(categories)
+    .filter(([name]) => !category || name === category)
+    .map(([name, kinds]) => [
+      name,
+      kinds.filter((k) =>
+        (name + " " + catalog[k][0] + " " + assetName(k))
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      ),
+    ])
+    .filter(([, keys]) => keys.length);
   return (
     <>
       <div className="assetSearch">
@@ -231,30 +253,52 @@ export function Assets({ add, disabled }) {
           }}
         />
       </div>
-      <div className="assetTiles" onScroll={leave}>
-        {keys.map((k) => (
-          <button
-            key={k}
-            disabled={disabled}
-            aria-label={"Add " + catalog[k][0]}
-            onPointerEnter={(e) => {
-              if (e.pointerType !== "touch") enter(e, k);
-            }}
-            onPointerLeave={leave}
-            onFocus={(e) => {
-              if (e.currentTarget.matches(":focus-visible")) enter(e, k);
-            }}
-            onBlur={leave}
-            onClick={() => {
-              leave();
-              add(k);
-            }}
-          >
-            <AssetIcon kind={k} />
-            <span>{assetName(k)}</span>
-          </button>
+      <select
+        className="assetCategory"
+        aria-label="Asset category"
+        value={category}
+        onChange={(e) => {
+          leave();
+          filter(e.target.value);
+        }}
+      >
+        <option value="">All categories</option>
+        {Object.keys(categories).map((name) => (
+          <option key={name}>{name}</option>
         ))}
-        {!keys.length && <p>No matches</p>}
+      </select>
+      <div className="assetTiles" key={category + query} onScroll={leave}>
+        {sections.map(([name, keys]) => (
+          <React.Fragment key={name}>
+            <b className="categoryHeading">
+              {name}
+              <span>{keys.length}</span>
+            </b>
+            {keys.map((k) => (
+              <button
+                key={k}
+                disabled={disabled}
+                aria-label={"Add " + catalog[k][0]}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== "touch") enter(e, k);
+                }}
+                onPointerLeave={leave}
+                onFocus={(e) => {
+                  if (e.currentTarget.matches(":focus-visible")) enter(e, k);
+                }}
+                onBlur={leave}
+                onClick={() => {
+                  leave();
+                  add(k);
+                }}
+              >
+                <AssetIcon kind={k} />
+                <span>{assetName(k)}</span>
+              </button>
+            ))}
+          </React.Fragment>
+        ))}
+        {!sections.length && <p>No matches</p>}
       </div>
       {tip && (
         <div

@@ -12,7 +12,13 @@ import {
 } from "./furniture.js";
 import { Picture } from "./Studio.jsx";
 import { tv, paired, desktops, extras } from "./furniture.js";
-import { placement, mounted, mountPoint, fitCounter } from "./placement.js";
+import {
+  translateSelection,
+  placement,
+  mounted,
+  mountPoint,
+  fitCounter,
+} from "./placement.js";
 import { Fa } from "./Icons.jsx";
 
 function Options({ item, patch, data }) {
@@ -340,6 +346,11 @@ export function Editor({
   );
   const key = walls.some((w) => w.key === edge) ? edge : room[0];
   const o = objects[selected];
+  const { selection, multi, setMulti, setSelection } = state;
+  const grouped = selection.length > 1;
+  const canDuplicate = objects.length + selection.length <= 300;
+  const selectAll = () => setSelection(objects.map((_, i) => i));
+
   function add(kind) {
     const equipment = machine(kind) ? kind : null;
     if (equipment && surface[o?.kind]) {
@@ -401,16 +412,29 @@ export function Editor({
     update(selected, patch, group ? group + selected : undefined);
   }
   function remove() {
-    change({ objects: objects.filter((_, i) => i !== selected) });
+    change({ objects: objects.filter((_, i) => !selection.includes(i)) });
     pick(-1);
   }
   function rotate(dir = 1) {
-    if (mounted(o.kind)) return;
+    if (grouped || mounted(o.kind)) return;
     update(selected, { angle: (o.angle + dir * 90) % 360 });
   }
   function duplicate() {
-    if (objects.length >= 300) return;
+    if (!canDuplicate) return;
     const step = state.grid || 1;
+    if (grouped) {
+      const dx = selection.some((i) => objects[i].x + step > data.width)
+        ? -step
+        : step;
+      const dz = selection.some((i) => objects[i].z + step > data.depth)
+        ? -step
+        : step;
+      const copies = translateSelection(objects, selection, dx, dz, data);
+      change({ objects: [...objects, ...copies] });
+      setSelection(copies.map((_, j) => objects.length + j));
+      setMulti(false);
+      return;
+    }
     const pos = placement(o, { x: o.x + step, z: o.z + step }, data, state);
     change({ objects: [...objects, { ...o, ...pos }] });
     pick(objects.length);
@@ -438,6 +462,7 @@ export function Editor({
         setPanel("");
         setHelp(false);
       } else if (k === "?") setHelp((v) => !v);
+      else if (cmd && k === "a") selectAll();
       else if (!o) return;
       else if (cmd && k === "d") {
         if (!e.repeat) duplicate();
@@ -447,17 +472,20 @@ export function Editor({
       else if (arrows[e.key]) {
         const [x, z] = arrows[e.key],
           step = state.grid || 0.25;
-        update(
-          selected,
-          placement(
-            o,
-            { x: o.x + x * step, z: o.z + z * step },
-            data,
-            state,
-            true,
-          ),
-          "nudge" + selected,
-        );
+        if (grouped)
+          state.shift(x * step, z * step, "nudge" + selection.join("-"));
+        else
+          update(
+            selected,
+            placement(
+              o,
+              { x: o.x + x * step, z: o.z + z * step },
+              data,
+              state,
+              true,
+            ),
+            "nudge" + selected,
+          );
       } else return;
       e.preventDefault();
     }
@@ -552,6 +580,8 @@ export function Editor({
             "Save|⌘ / Ctrl S",
             "Undo|⌘ / Ctrl Z",
             "Redo|⌘ / Ctrl Shift Z",
+            "Toggle asset|Shift + click",
+            "Select all|⌘ / Ctrl A",
             "Duplicate|⌘ / Ctrl D",
             "Rotate ±90°|R / Shift R",
             "Move|Arrow keys",
@@ -589,6 +619,37 @@ export function Editor({
       </div>
       <div className="planStage" inert={busy === "Loading"}>
         {children}
+        <div className="selectionBar">
+          <button
+            aria-pressed={multi}
+            onClick={() => setMulti(!multi)}
+            title="Toggle assets by tapping or use Shift + click"
+          >
+            <Fa name="object-group" />
+            Multi-select
+          </button>
+          {(multi || grouped) && (
+            <>
+              <span>{selection.length} selected</span>
+              <Tool
+                title="Select all assets"
+                icon="check-double"
+                onClick={selectAll}
+              />
+              <Tool
+                title="Duplicate selection"
+                icon="copy"
+                disabled={!o || !canDuplicate}
+                onClick={duplicate}
+              />
+              <Tool
+                title="Clear selection"
+                icon="xmark"
+                onClick={() => pick(-1)}
+              />
+            </>
+          )}
+        </div>
         {(error || notice) && (
           <div className="planNotice" role="alert">
             {error || notice}
@@ -610,7 +671,38 @@ export function Editor({
           ))}
         </select>
         <fieldset disabled={busy === "Loading"} key={selected}>
-          {o ? (
+          {grouped ? (
+            <>
+              <strong>{selection.length} assets selected</strong>
+              <button
+                className="primary"
+                disabled={!canDuplicate}
+                onClick={duplicate}
+              >
+                <Fa name="copy" />
+                Duplicate {selection.length} assets
+              </button>
+              {!canDuplicate && (
+                <small>Copying this group would exceed 300 items.</small>
+              )}
+              <button onClick={remove}>Remove selected</button>
+              <small>
+                Drag a selected item or use the arrow keys to move the group.
+                Wall fixtures stay attached.
+              </small>
+              <div className="groupList">
+                {selection.map((i) => (
+                  <button
+                    title="Deselect"
+                    key={i}
+                    onClick={() => state.toggleItem(i)}
+                  >
+                    {i + 1} · {assetName(objects[i].kind)} <Fa name="xmark" />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : o ? (
             <>
               <strong>{assetName(o.kind)}</strong>
               <small>{size(o.kind, dimensions(o)[1], o)}</small>

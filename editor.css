@@ -520,3 +520,56 @@ body:has(.plannerApp) {
   font-size: 11px;
   padding: 4px;
 }
+.plannerApp .assetCategory {
+  margin: 0 12px 8px;
+  width: calc(100% - 24px);
+}
+.categoryHeading {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  margin: 9px 0 1px;
+}
+.categoryHeading span {
+  font-weight: 400;
+  color: #5a7269;
+}
+.selectionBar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  left: 12px;
+  top: 12px;
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  box-shadow: 0 2px 6px #1238270d;
+  font-size: 12px;
+}
+.selectionBar button {
+  border-color: transparent;
+}
+.selectionBar > span {
+  padding-inline: 4px;
+}
+.groupList {
+  display: grid;
+  gap: 4px;
+  max-height: 28vh;
+  overflow: auto;
+}
+.groupList button {
+  justify-content: space-between;
+}
+.plannerApp {
+  user-select: none;
+}
+.plannerApp input {
+  user-select: text;
+}

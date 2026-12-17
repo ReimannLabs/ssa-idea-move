@@ -500,6 +500,9 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   // A large desk is within snapping range of every wall in the 10 ft fixture.
   // Isolate keyboard rotation from automatic wall orientation.
   await page.getByRole("checkbox", { name: "Snap to walls" }).uncheck();
+  const category = page.getByLabel("Asset category");
+  await category.selectOption({ label: "Desks & cubicles" });
+  assert.equal(await page.locator(".assetTiles button").count(), 6);
   await click("Add Advisor U-shaped desk cubicle");
   const angle = page.locator(".coords input").last();
   await angle.waitFor();
@@ -540,6 +543,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     .click();
   await page.getByText(/v1 · Saved/).waitFor();
   assert.equal(await page.locator(".movable").count(), 1);
+  await click("Multi-select");
+  await click("Select all assets");
+  await click("Duplicate selection");
+  await page.locator(".movable").nth(1).waitFor({ state: "attached" });
+  await page.keyboard.press("Control+a");
+  await page.getByText("2 assets selected").waitFor();
+  await page.keyboard.press("Control+d");
+  await page.locator(".movable").nth(3).waitFor({ state: "attached" });
+  await click("Undo");
+  assert.equal(await page.locator(".movable").count(), 2);
   await click("Back to projects");
   const tvUpload = await (
     await page.request.post(base + "/api/admin/media", {

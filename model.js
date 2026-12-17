@@ -99,8 +99,12 @@ export function mount(host, data, fallback, editor) {
           bottom + h / 2,
           z + v * offset + u * normal,
         );
-      if (!groups.has(color)) groups.set(color, []);
-      groups.get(color).push(g);
+      // Keep the architectural finish separate from glass, handles and door leaves.
+      const painted = color !== oak && color !== 0xe8b45c && color !== 0x96ccdc;
+      const batch = painted ? key + ":" + color : color;
+      if (!groups.has(batch))
+        groups.set(batch, { geos: [], color, painted, room, key });
+      groups.get(batch).geos.push(g);
     }
     const oak = 0xbd8050,
       frame = 0x355c55;
@@ -116,8 +120,10 @@ export function mount(host, data, fallback, editor) {
           ),
         0xf9f6e8,
       );
-      paint.push({ finish, room, key });
+      paint.push({ finish, room, key, color: 0xf9f6e8 });
       box(frame, 8.9, 0.15, 0.69, l + 0.65);
+      // Keep each room's top edge visible where two wall cores coincide.
+      box(frame, 9.05, 0.008, 0.345, l, l / 2, 0.1725);
       box(0x51746b, 0, 0.48, 0.72, l + 0.66);
     } else {
       for (const d of [0.08, l - 0.08]) box(frame, 0, 9, 0.66, 0.16, d);
@@ -136,8 +142,9 @@ export function mount(host, data, fallback, editor) {
       }
     }
   }
-  for (const [color, geos] of groups) {
-    mesh(mergeGeometries(geos), color);
+  for (const { color, geos, painted, room, key } of groups.values()) {
+    const finish = mesh(mergeGeometries(geos), color);
+    if (painted) paint.push({ finish, room, key, color });
     geos.forEach((g) => g.dispose());
   }
   function draw() {
@@ -191,10 +198,12 @@ export function mount(host, data, fallback, editor) {
     const i = hit?.object.userData.index;
     if (i == null) return;
     const item = editor.current.plan.objects[i];
+    e.preventDefault();
     e.stopImmediatePropagation();
+    if (!editor.current.begin(i, e)) return;
     canvas.setPointerCapture(e.pointerId);
     controls.enabled = false;
-    editor.current.pick(i);
+
     editor.current.startDrag();
     dragging = {
       i,
@@ -243,14 +252,26 @@ export function mount(host, data, fallback, editor) {
     }
   }
   let focusFrame,
-    selected = -1;
-  const outline = new T.BoxHelper(undefined, 0x006245);
-  outline.raycast = () => {};
-  outline.visible = false;
-  scene.add(outline);
+    selected = [];
+  const outlines = [];
+  function clearOutline(outline) {
+    scene.remove(outline);
+    outline.geometry.dispose();
+    outline.material.dispose();
+  }
   function mark() {
-    outline.visible = !!furniture[selected];
-    if (outline.visible) outline.setFromObject(furniture[selected]);
+    const targets = selected.map((i) => furniture[i]).filter(Boolean);
+    while (outlines.length > targets.length) clearOutline(outlines.pop());
+    targets.forEach((group, i) => {
+      if (!outlines[i]) {
+        const outline = new T.BoxHelper(group, 0x0062cb);
+        outline.material.depthTest = false;
+        outline.renderOrder = 10;
+        outline.raycast = () => {};
+        scene.add(outline);
+        outlines.push(outline);
+      } else outlines[i].setFromObject(group);
+    });
   }
   function stop() {
     cancelAnimationFrame(focusFrame);
@@ -288,8 +309,8 @@ export function mount(host, data, fallback, editor) {
       draw();
     },
     furnish({ objects, colors }) {
-      for (const { finish, room, key } of paint)
-        finish.material.color.set(colors[key] || colors[room] || 0xf9f6e8);
+      for (const { finish, room, key, color } of paint)
+        finish.material.color.set(colors[key] || colors[room] || color);
       for (const group of furniture.splice(objects.length)) discard(group);
       objects.forEach((o, i) => {
         let group = furniture[i];
@@ -406,8 +427,7 @@ export function mount(host, data, fallback, editor) {
       closed = true;
       for (const group of furniture) discard(group);
       stop();
-      outline.geometry.dispose();
-      outline.material.dispose();
+      outlines.forEach(clearOutline);
       if (editor)
         for (const [event, handler] of Object.entries(listeners))
           canvas.removeEventListener(event, handler, true);

@@ -97,3 +97,20 @@ export function fitCounter(o, data) {
     ).pos,
   };
 }
+
+// Translate the selection as one unit. Only fixtures must follow a wall.
+export function translateSelection(objects, indices, dx, dz, data) {
+  const chosen = indices.map((i) => objects[i]);
+  const limit = (key, delta, max) =>
+    clamp(
+      delta,
+      -Math.min(...chosen.map((o) => o[key])),
+      max - Math.max(...chosen.map((o) => o[key])),
+    );
+  dx = limit("x", dx, data.width);
+  dz = limit("z", dz, data.depth);
+  return chosen.map((o) => {
+    const pos = { x: o.x + dx, z: o.z + dz };
+    return { ...o, ...(mounted(o.kind) ? mountPoint(o, pos, data)?.pos : pos) };
+  });
+}

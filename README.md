@@ -78,6 +78,10 @@ Select a workbench, team table, student desk or counter before adding the X1C or
 
 The editor opens your most recent save. **Assets** previews each item after a two-second hover, then immediately for subsequent items. Pick a room along the bottom before adding objects. Use the right panel for properties and placement. The keyboard button lists shortcuts including R to rotate, arrows to move, Delete to remove and Ctrl or Cmd with Z to undo.
 
+Filter **Assets** by category or search within the current category. Shift-click items in either view, or turn on **Multi-select** and tap items to toggle them. Use Ctrl/Cmd+A to select all assets across rooms. Ctrl/Cmd+D duplicates the selection in one undoable step and selects the copies. Turn off Multi-select to drag the group, or nudge it with the arrow keys. Wall fixtures stay on a solid wall. Escape clears the selection.
+
+**All walls** applies the room color to the walls, corners, window surrounds and trim. Glass retains a blue tint. Shared walls show each room’s finish on its own side.
+
 After three idle seconds, autosave creates a private version. **Save** creates one immediately. **Versions** lists all snapshots and lets you reopen earlier layouts, start a blank file or save a separate copy. Publishing a version exposes its entire floor plan and dimensions at /designs. Confirm school permission first. Later revisions remain private until published individually. Unpublish any version from its saved view. No school drawing is included with the software.
 
 **Pages** opens a full-screen editor. Drag or click an element on the left, select it on the page, and use Properties to change it. Preview hides the controls. **Documents** supports formatted text, tables, images, links, checklists, find and replace, keyboard shortcuts and browser printing. Save with Publish selected to list a document on /documents. Uncheck and save to withdraw it.

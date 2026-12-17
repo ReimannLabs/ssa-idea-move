@@ -7,7 +7,7 @@ import {
 } from "./furniture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fitCounter, placement } from "./placement.js";
+import { fitCounter, placement, translateSelection } from "./placement.js";
 const room = {
   width: 25,
   depth: 20,
@@ -126,4 +126,25 @@ test("connected rows, 80-inch TV and furniture dimensions", () => {
       height,
     );
   }
+});
+
+test("group translations retain relative spacing, settings and wall contact", () => {
+  const source = [
+    { kind: "desk", x: 3, z: 3, angle: 90, desks: [["book"]] },
+    { kind: "seat", x: 7, z: 4, angle: 90 },
+    { kind: "wall", x: 4, z: 0.585, angle: 0 },
+  ];
+  const [desk, seat, screen] = translateSelection(
+    source,
+    [0, 1, 2],
+    -6,
+    1,
+    room,
+  );
+  assert.equal(desk.x, 0);
+  assert.equal(seat.x - desk.x, 4);
+  assert.equal(seat.z - desk.z, 1);
+  assert.deepEqual(desk.desks, [["book"]]);
+  assert.equal(screen.z, 0.585);
+  assert.equal(source[0].x, 3);
 });
