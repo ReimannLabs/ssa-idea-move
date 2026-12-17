@@ -8,7 +8,7 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY --chmod=644 package.json server.js ./
+COPY --chmod=644 package.json server.js results.js ./
 ENV NODE_ENV=production DATA_DIR=/data
 USER node
 EXPOSE 3000

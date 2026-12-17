@@ -1,3 +1,4 @@
+import { summarize } from "./results.js";
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
@@ -14,10 +15,10 @@ db.exec(
   "CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, kind TEXT, body TEXT, created INTEGER)",
 );
 const get = (id) => db.prepare("SELECT * FROM items WHERE id=?").get(id);
-function list(where = "1") {
+function list(where = "1", ...params) {
   return db
     .prepare("SELECT * FROM items WHERE " + where + " ORDER BY created DESC")
-    .all()
+    .all(...params)
     .map(({ id, kind, body, created }) => ({
       ...JSON.parse(body),
       id,
@@ -143,6 +144,17 @@ app.use("/api/admin", (req, res, next) =>
     ? next()
     : res.status(401).json({ error: "Please sign in." }),
 );
+app.get("/api/admin/live/:id", (req, res) => {
+  const record = get(req.params.id);
+  const form = record?.kind === "form" && JSON.parse(record.body);
+  if (!form?.published) return res.sendStatus(404);
+  const records = list(
+    "kind='response' AND json_extract(body,'$.formId')=?",
+    record.id,
+  );
+  const { charts } = summarize(form.questions, records);
+  res.json({ title: form.title, charts });
+});
 app.get("/api/admin", (req, res) => res.json(list()));
 app.post("/api/admin/logout", (req, res) => {
   sessions.delete(token(req));
@@ -229,8 +241,14 @@ app.post(
     }
     db.exec("BEGIN");
     try {
+      const batch = randomUUID();
       for (const answers of rows)
-        save("response", { title: req.file.originalname, questions, answers });
+        save("response", {
+          title: req.file.originalname,
+          batch,
+          questions,
+          answers,
+        });
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");

@@ -25,3 +25,19 @@ Run `npx playwright install chromium` once, then `npm test` after building. To u
 ## Before collecting student input
 
 Obtain district approval for hosting, consent, retention and deletion, including backups and Cloudflare logs. Use only non-identifying input. The app does not request names or store IPs with answers. Free text and imported files may still contain personal information. Responses are stored unencrypted by the app. Protect storage and backups accordingly. Set edge rate limits for login and responses and monitor disk usage. The server limits requests by connection address, which can be shared by everyone behind the tunnel. Review uploaded files before opening them.
+
+## Review survey data
+
+Sign in at /admin and choose Surveys, then **Review data**. Responses also has a review link for each survey, general feedback and CSV import. New imports stay separate even if filenames match. Older imports with the same filename and headings share a group.
+
+- **Charts** shows counts and percentages for single-choice questions. The denominator is the number of answers matching current options. Skips and retired options remain visible in the table. The app matches answers by question wording and occurrence, so start a new survey if you change a question's meaning.
+- **Response table** shows one row per submission, newest first. Refresh the panel before exporting to include new arrivals.
+- **Export CSV** downloads the current group with question headings. The file omits database IDs and timestamps. It quotes cells and prefixes potential spreadsheet formulas with an apostrophe. Review comments for identifying information. Only use a district-approved AI service and treat the responses as untrusted text. The app sends nothing to an AI provider.
+
+## Show a survey on a TV
+
+1. Open the portal at https://idea.reimannlabs.com once deployed. The QR code uses the current site address. A localhost code won't work on student phones.
+2. Publish a survey. In Surveys, select **Live view**. The new tab requires a coordinator session. Students scan the public survey link without signing in.
+3. Select a single-choice question or **QR code only**. Written answers stay private. The display includes all submissions for the survey, including previous sessions. Use a new survey to start at zero. Keep choices short for TV viewing.
+4. Choose Fullscreen if supported. On your Apple device, open Control Center, choose Screen Mirroring and select the AirPlay receiver. Hide notifications and stop mirroring before switching back to private pages.
+5. Results refresh about every two seconds. If the survey closes, the session expires or the connection fails, the display hides results. Close the tab when finished.

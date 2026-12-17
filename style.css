@@ -1005,3 +1005,195 @@ header {
     padding: 24px;
   }
 }
+.review h2 {
+  margin-top: 24px;
+}
+.review label select {
+  padding: 12px;
+}
+.review .switcher {
+  padding: 22px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.review [aria-pressed="true"] {
+  background: #e3f4ea;
+  color: var(--green);
+  border-color: #88baa5;
+}
+.review > p,
+.review article p {
+  font-size: 14px;
+}
+.review h3 {
+  font: 600 19px "Roboto Variable";
+}
+.workspace .btn {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 0 12px;
+}
+.scrollTable {
+  overflow: auto;
+  max-height: 65vh;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.scrollTable table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.scrollTable :is(td, th) {
+  padding: 14px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  white-space: pre-wrap;
+}
+.scrollTable thead th {
+  position: sticky;
+  top: 0;
+  background: #edf6f0;
+}
+.scrollTable tr > :not(:first-child) {
+  min-width: 210px;
+}
+.scrollTable tbody tr:nth-child(even) {
+  background: #f8faf9;
+}
+.bars {
+  display: grid;
+  gap: 1.2em;
+  margin: 1.4em 0;
+}
+.barLine {
+  min-width: 0;
+}
+.barLine strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.barLine em {
+  display: inline-block;
+  width: 4.7em;
+  color: #456355;
+  text-align: right;
+  font-style: normal;
+  font-weight: 400;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 0.7em;
+  border: none;
+  border-radius: 1em;
+  background: #deece5;
+  margin-top: 0.5em;
+  overflow: hidden;
+  accent-color: var(--green);
+}
+progress::-webkit-progress-bar {
+  background: #deece5;
+}
+progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 1em;
+  transition: width 0.4s ease-out;
+}
+progress::-moz-progress-bar {
+  background: var(--green);
+}
+.live {
+  min-height: 100dvh;
+  background: #f4f9f6;
+  padding: 2vh 5vw;
+  overflow-wrap: anywhere;
+}
+.live > .row {
+  padding-bottom: 2vh;
+  border-bottom: 1px solid #cbded2;
+}
+.live > .row strong {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--green);
+  font-size: clamp(18px, 1.6vw, 32px);
+}
+.live select {
+  width: min(36vw, 460px);
+  padding: 10px;
+  margin: 0;
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 6vw;
+  min-height: 80dvh;
+  align-items: center;
+  padding: 3vh 0;
+}
+.stage h1 {
+  font-size: clamp(32px, 3.6vw, 78px);
+  margin: 0.35em 0 0.6em;
+}
+.stage h2 {
+  font: 550 clamp(21px, 2vw, 44px) "Roboto Variable";
+}
+.stage small {
+  font-size: clamp(15px, 1.1vw, 26px);
+  padding: 0.4em 0.9em;
+}
+.stage p {
+  font-size: clamp(16px, 1.35vw, 30px);
+}
+.stage .bars {
+  font-size: clamp(18px, 1.65vw, 40px);
+  gap: min(1em, 2vh);
+  margin: 3vh 0;
+}
+.qr {
+  text-align: center;
+  background: white;
+  border-radius: 20px;
+  padding: 1vw 1vw 2vw;
+  box-shadow: 0 6px 30px #1038200d;
+}
+.qr svg {
+  width: min(100%, 49vh);
+  height: auto;
+}
+.qr a {
+  margin-top: 0.6em;
+  font-size: clamp(16px, 1.3vw, 32px);
+}
+.live > h2 {
+  text-align: center;
+  margin-top: 30vh;
+}
+@media (max-width: 760px) {
+  .stage {
+    grid-template-columns: 1fr;
+  }
+  .qr {
+    max-width: 340px;
+    margin: auto;
+    padding-bottom: 18px;
+  }
+  .live select {
+    width: 100%;
+  }
+  .review .switcher {
+    gap: 6px;
+  }
+  .review .switcher button {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress::-webkit-progress-value {
+    transition: none;
+  }
+}

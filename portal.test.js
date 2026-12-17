@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parse } from "csv-parse/sync";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -97,6 +99,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.locator("[name=published]").check();
   await click("Save");
   const url = await page.getByText("View published page").getAttribute("href");
+  const id = url.split("/").pop();
+  assert.equal((await fetch(base + "/api/admin/live/" + id)).status, 401);
+  const popup = page.waitForEvent("popup");
+  await page.getByText("Live view").click();
+  const live = await popup;
+  live.setDefaultTimeout(6500);
+  await live.getByRole("heading", { name: "Which space?" }).waitFor();
+  assert.equal(await live.locator(".qr a").getAttribute("href"), base + url);
+  await live.locator(".qr svg").waitFor();
+  await live.locator("progress[value='0']").first().waitFor();
   const student = await browser.newPage();
   await student.goto(base + url);
   await student.fill("textarea", "Quiet room");
@@ -119,6 +131,26 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.ok(await student.getByLabel("Studio").isChecked());
   await student.getByText("Submit response").click();
   await student.getByText("Thank you!").waitFor();
+  await live.locator("progress[value='1']").waitFor();
+  const totals = await (
+    await page.request.get(base + "/api/admin/live/" + id)
+  ).json();
+  assert.equal(totals.charts[0].bars[0].count, 1);
+  assert.ok(!JSON.stringify(totals).includes("Quiet room"));
+  await live.getByLabel("Question to display").selectOption("");
+  await live.locator("progress").first().waitFor({ state: "detached" });
+  await live.close();
+  await click("Review data");
+  await page.locator("progress[value='1']").waitFor();
+  await click("Response table");
+  await page.locator("td").getByText("Quiet room").waitFor();
+  const download = page.waitForEvent("download");
+  await click("Export CSV");
+  const csv = readFileSync(await (await download).path());
+  assert.deepEqual(parse(csv, { bom: true }), [
+    ["Response", "What matters?", "Which space?"],
+    ["1", "Quiet room", "Studio"],
+  ]);
   await page.reload();
   await click("Responses");
   await page.getByText(/Quiet room/).waitFor();
@@ -147,4 +179,31 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.equal((await (await fetch(base + "/api/public")).json()).length, 1);
   await click("Sign out");
   await page.getByText("Coordinator sign in").waitFor();
+});
+
+test("historical columns, repeated labels and skipped choices stay distinct", async () => {
+  const { summarize } = await import("./results.js");
+  const choice = { label: "Room", type: "choice", options: "Studio\nLibrary" };
+  const { fields, charts, rows } = summarize(
+    [choice, choice],
+    [
+      {
+        questions: ["Retired", "Room", "Room"],
+        answers: ["old", "Studio", "Library"],
+      },
+      { questions: ["Room", "Room"], answers: ["", "Studio"] },
+    ],
+  );
+  assert.deepEqual(
+    fields.map((f) => f.label),
+    ["Room", "Room (2)", "Retired"],
+  );
+  assert.equal(rows[0].get(fields[2].key), "old");
+  assert.deepEqual(
+    charts.map((c) => c.bars.map((b) => b.count)),
+    [
+      [1, 0],
+      [1, 1],
+    ],
+  );
 });

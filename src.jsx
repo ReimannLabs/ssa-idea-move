@@ -1,3 +1,4 @@
+import { Review, LiveLink, Live, groupId } from "./SurveyReview.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/roboto";
@@ -626,6 +627,7 @@ const sections = {
   response: ["Responses", Inbox],
 };
 function Admin() {
+  const [review, inspect] = useState(null);
   const [items, set] = useState(null),
     [kind, select] = useState("project"),
     [edit, open] = useState(null),
@@ -708,6 +710,7 @@ function Admin() {
             onClick={() =>
               run(async () => {
                 await api("admin/logout", {});
+                inspect(null);
                 set(null);
               })
             }
@@ -747,6 +750,7 @@ function Admin() {
                   key={key}
                   onClick={() => {
                     select(key);
+                    inspect(null);
                     open(null);
                     filter("");
                     warn("");
@@ -761,7 +765,15 @@ function Admin() {
             <section>
               <ErrorText error={error} />
               <p role="status">{notice}</p>
-              {edit ? (
+              {review ? (
+                <Review
+                  items={items}
+                  initial={review}
+                  close={() => inspect(null)}
+                  busy={busy}
+                  refresh={() => run()}
+                />
+              ) : edit ? (
                 <form className="page" onSubmit={submit}>
                   <h2>
                     {upload
@@ -909,6 +921,21 @@ function Admin() {
                       ))}
                       {i.text && <p className="copy">{i.text}</p>}
                       <div className="row">
+                        {(kind === "form" || kind === "response") && (
+                          <button
+                            className="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              inspect(kind === "form" ? i.id : groupId(i));
+                              run();
+                            }}
+                          >
+                            Review data
+                          </button>
+                        )}
+                        {kind === "form" && i.published && (
+                          <LiveLink id={i.id} />
+                        )}
                         {publish &&
                           (i.published ? (
                             <a
@@ -954,6 +981,15 @@ function Admin() {
     </main>
   );
 }
+const liveId = new URLSearchParams(location.search).get("live");
 createRoot(document.getElementById("root")).render(
-  location.pathname === "/admin" ? <Admin /> : <Public />,
+  location.pathname === "/admin" ? (
+    liveId ? (
+      <Live id={liveId} />
+    ) : (
+      <Admin />
+    )
+  ) : (
+    <Public />
+  ),
 );
