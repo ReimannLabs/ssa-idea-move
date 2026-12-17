@@ -23,7 +23,19 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm test
-      - run: docker build -t ghcr.io/reimannlabs/ssa-idea-move:main -t ghcr.io/reimannlabs/ssa-idea-move:${{ github.sha }} .
+      - run: sh deploy/test-update.sh
+      - run: docker compose -f deploy/truenas.yaml config --quiet
+      - run: docker build --build-arg REVISION=${{ github.sha }} -t ghcr.io/reimannlabs/ssa-idea-move:main -t ghcr.io/reimannlabs/ssa-idea-move:${{ github.sha }} .
+      - name: Check packaged app before release
+        run: |
+          docker run -d --name portal-check --tmpfs /data:uid=1000,gid=1000 ghcr.io/reimannlabs/ssa-idea-move:main
+          trap 'docker stop -t 1 portal-check' EXIT
+          sleep 2
+          docker exec portal-check node --input-type=module -e '
+            for (const [path, status] of [["/",200],["/api/public",200],["/api/admin",401]]) {
+              const response = await fetch("http://127.0.0.1:3000"+path, {signal: AbortSignal.timeout(5000)})
+              if (response.status !== status) throw Error(path)
+            }'
       - if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:

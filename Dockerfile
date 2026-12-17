@@ -5,6 +5,8 @@ RUN --mount=type=secret,id=ca if [ -f /run/secrets/ca ]; then export NODE_EXTRA_
 COPY . .
 RUN npm run build && chmod -R a+rX dist && npm prune --omit=dev --offline
 FROM node:24-bookworm-slim
+ARG REVISION=local
+LABEL org.opencontainers.image.source="https://github.com/ReimannLabs/ssa-idea-move" org.opencontainers.image.revision=$REVISION
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
