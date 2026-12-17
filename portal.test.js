@@ -446,9 +446,15 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("New document");
   await fill("title", "Advisor agenda");
   const body = page.getByRole("textbox", { name: "Document body" });
-  await body.fill("Discuss room choices");
+  // Exercise rich-text input through the editor's normal keyboard transactions.
+  await body.click();
+  await body.pressSequentially("Discuss room choices");
+  const boldText = body
+    .locator("strong")
+    .filter({ hasText: "Discuss room choices" });
   await body.press("Control+a");
   await click("Bold");
+  await boldText.waitFor();
   await page.getByLabel("Search Google Fonts").fill("Roboto");
   await page
     .locator('option[value="Roboto"],option:text-is("Roboto")')
@@ -457,7 +463,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Save");
   await page.getByText("Saved privately").waitFor();
   await click("Edit");
-  await body.locator("strong").getByText("Discuss room choices").waitFor();
+  await boldText.waitFor();
   await click("Projects");
   await click("Edit");
   await page.locator(".pinPanel summary").click();
@@ -746,7 +752,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await student.goto(base + "/document/" + documentItem.id);
   await student
     .locator(".tiptap strong")
-    .getByText("Discuss room choices")
+    .filter({ hasText: "Discuss room choices" })
     .waitFor();
   assert.equal(await student.locator("[contenteditable=true]").count(), 0);
   await post("save", { ...documentItem, published: false });
