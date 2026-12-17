@@ -1,0 +1,18 @@
+services:
+  portal:
+    image: ghcr.io/reimannlabs/ssa-idea-move:main
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ''
+    volumes:
+      - /mnt/tank/idea-move/data:/data
+    ports:
+      - "127.0.0.1:31080:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/public').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

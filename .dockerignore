@@ -1,0 +1,7 @@
+*
+!public/
+!package*.json
+!src.jsx
+!style.css
+!index.html
+!server.js
