@@ -95,3 +95,244 @@
 .memberHome:has(.plannerApp) {
   max-width: none;
 }
+.admin.memberHome {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  background: #f7f9f8;
+  color: #162e26;
+}
+.memberHome > aside {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  background: white;
+  border-right: 1px solid #dde6e2;
+  height: 100dvh;
+  padding: 24px 14px;
+}
+.memberHome > aside > a img {
+  width: 82px;
+  margin: 0 10px;
+}
+.memberHome > aside > button {
+  margin-top: auto;
+}
+.memberHome > aside nav {
+  display: grid;
+  gap: 4px;
+}
+.memberHome > aside nav button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: none;
+  color: #354c43;
+  gap: 10px;
+  font-size: 14px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+}
+.memberHome > aside nav button[aria-current],
+.memberHome > aside nav button:hover {
+  background: #e5f2ec;
+  color: #005837;
+}
+.memberContent {
+  min-width: 0;
+  padding: clamp(18px, 4vw, 60px);
+}
+.planPicker {
+  max-width: 1320px;
+  margin: auto;
+  min-width: 0;
+}
+.planPicker h1,
+.plannerProfile h1 {
+  font-size: clamp(23px, 2.1vw, 32px);
+  margin: 0;
+}
+.planPicker h2 {
+  font-size: 21px;
+  margin: 32px 0 15px;
+}
+.planPicker .memberHead {
+  margin-bottom: 20px;
+}
+.planCards {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+.planCard {
+  border-radius: 14px;
+  border: 1px solid #dce6e1;
+  overflow: hidden;
+  background: #fff;
+  transition:
+    box-shadow 0.18s,
+    border-color 0.18s;
+}
+.planCard:hover,
+.planCard:focus-within {
+  border-color: #8cbaaa;
+  box-shadow: 0 5px 20px #14392c0d;
+}
+.admin .planCard .cardOpen,
+.admin .planCard .cardOpen:hover {
+  display: block;
+  width: 100%;
+  background: white;
+  color: #14352a;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+}
+.cardOpen:focus-visible {
+  outline-offset: -3px;
+}
+.cardModel {
+  position: relative;
+  display: block;
+  background: #e9f1ed;
+}
+.cardModel canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cardModel > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+.cardModel small {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #ffffffed;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.cardInfo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 15px 17px;
+  gap: 5px;
+}
+.cardInfo b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.cardInfo small {
+  background: none;
+  padding: 0;
+  font-weight: 400;
+  font-size: 12px;
+  color: #52655e;
+}
+.plannerIdentity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  padding: 0 9px;
+  min-width: 0;
+}
+.plannerIdentity img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.plannerIdentity span:not(.symbol) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planCard .plannerIdentity {
+  border-top: 1px solid #e6ece9;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.admin .plannerIdentity button {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 6px 9px;
+  font-size: 12px;
+  min-height: 32px;
+}
+.plannerProfile,
+.planPicker dialog {
+  padding: 24px;
+  border: 1px solid #dee7e3;
+  background: white;
+  color: #162e26;
+  border-radius: 14px;
+  width: min(100%, 490px);
+}
+.plannerProfile {
+  display: grid;
+  gap: 16px;
+}
+.plannerProfile label {
+  margin: 0;
+}
+.plannerProfile > button {
+  justify-self: start;
+}
+.planPicker dialog {
+  width: min(92vw, 410px);
+}
+.planPicker dialog::backdrop {
+  background: #112e2666;
+}
+.planPicker dialog h2 {
+  margin-top: 0;
+}
+.planPicker dialog .memberHead {
+  margin: 16px 0 0;
+}
+@media (max-width: 720px) {
+  .admin.memberHome {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .memberHome > aside {
+    position: static;
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 10px;
+    gap: 10px;
+  }
+  .memberHome > aside > a {
+    display: none;
+  }
+  .memberHome > aside nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    grid-template-columns: 1fr 1fr;
+  }
+  .memberHome > aside nav button {
+    font-size: 13px;
+    justify-content: center;
+  }
+}

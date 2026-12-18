@@ -75,6 +75,7 @@ export function mount(
   editor,
   internal = false,
   capture = false,
+  thumbnail = false,
 ) {
   const renderer = new T.WebGLRenderer({
     alpha: true,
@@ -85,7 +86,7 @@ export function mount(
   const surfaces = [],
     maps = new Map();
   function surface(mesh, kind) {
-    if (!capture) return;
+    if (!capture || thumbnail) return;
     mesh.material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <map_fragment>",
@@ -503,7 +504,7 @@ export function mount(
         bottom: -range,
       });
       sun.shadow.camera.updateProjectionMatrix();
-      renderer.setSize(800, 450, false);
+      renderer.setSize(thumbnail ? 640 : 800, thumbnail ? 360 : 450, false);
       draw();
     },
     png(width) {

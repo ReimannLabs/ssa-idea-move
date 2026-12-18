@@ -531,6 +531,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   page.setDefaultTimeout(15000);
   await page.goto(base + "/admin#new-space");
   await page.reload();
+  await click("Open Sample");
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
   // These fixtures deliberately stack several large desks in a small room.
@@ -649,6 +650,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   );
   assert.equal((await fetch(base + "/api/designs/" + latest.id)).status, 404);
   await page.reload();
+  await click("Open Sample");
   await page.getByText(/v3 · Saved/).waitFor();
   await click("2D");
   // These fixtures deliberately stack several large desks in a small room.
@@ -673,7 +675,10 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Undo");
   assert.equal(await page.locator(".movable").count(), 2);
   await click("Asset tracker");
-  await page.getByText("8 student workstations", { exact: false }).waitFor();
+  await page
+    .locator(".seatSummary tfoot td:first-of-type")
+    .filter({ hasText: /^8$/ })
+    .waitFor();
   const projectSelect = page.getByLabel("Space project", { exact: true });
   const projectDialog = page.getByRole("dialog");
   async function projectAction(label, title) {
@@ -696,7 +701,10 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await projectAction("New project", "Blank");
   await page.getByText("0 assets", { exact: true }).waitFor();
   await projectSelect.selectOption({ label: "Renamed" });
-  await page.getByText("8 student workstations", { exact: false }).waitFor();
+  await page
+    .locator(".seatSummary tfoot td:first-of-type")
+    .filter({ hasText: /^8$/ })
+    .waitFor();
   await projectAction("Delete project");
   assert.equal(
     (await page.request.get(base + "/api/admin/designs/" + copyId)).status(),

@@ -14,6 +14,10 @@ export function accounts(app, db, limit) {
   db.exec(`CREATE TABLE IF NOT EXISTS planners (
  id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT,
  invite TEXT,expires INTEGER, publisher INTEGER DEFAULT 0, disabled INTEGER DEFAULT 0)`);
+  const fields = db.prepare("PRAGMA table_info(planners)").all();
+  for (const key of ["displayName", "avatar"])
+    if (!fields.some((c) => c.name === key))
+      db.exec("ALTER TABLE planners ADD COLUMN " + key + " TEXT");
   const sessions = new Map();
   const find = db.prepare("SELECT * FROM planners WHERE username=?");
   function session(res, req, id) {
@@ -39,7 +43,7 @@ export function accounts(app, db, limit) {
           ? { id: "admin", username: "admin", admin: true, publisher: true }
           : db
               .prepare(
-                "SELECT id,username,publisher FROM planners WHERE id=? AND disabled=0 AND password IS NOT NULL",
+                "SELECT id,username,publisher,displayName,avatar FROM planners WHERE id=? AND disabled=0 AND password IS NOT NULL",
               )
               .get(s.id);
       if (user) {
@@ -55,6 +59,32 @@ export function accounts(app, db, limit) {
         ? next()
         : res.status(403).json({ error: "Coordinator access required." }),
     );
+  app.post("/api/profile", signed, (req, res) => {
+    if (req.user.admin) return res.sendStatus(403);
+    const { displayName, avatar } = req.body;
+    if (
+      typeof displayName !== "string" ||
+      displayName.trim().length > 100 ||
+      (avatar != null &&
+        (typeof avatar !== "string" ||
+          !db
+            .prepare("SELECT 1 FROM media WHERE id=? AND owner=?")
+            .get(avatar, req.user.id)))
+    )
+      return res
+        .status(400)
+        .json({ error: "Check your display name and picture." });
+    db.prepare("UPDATE planners SET displayName=?,avatar=? WHERE id=?").run(
+      displayName.trim(),
+      avatar || null,
+      req.user.id,
+    );
+    res.json({
+      ...req.user,
+      displayName: displayName.trim(),
+      avatar: avatar || null,
+    });
+  });
   app.get("/api/session", signed, (req, res) => res.json(req.user));
   app.post("/api/admin/logout", (req, res) => {
     sessions.delete(token(req));

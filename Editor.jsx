@@ -649,30 +649,47 @@ function Inventory({ objects: all, data, active }) {
   const [query, search] = useState("");
   return (
     <div className="inventory">
-      <strong>
-        {total} {total === 1 ? "asset" : "assets"}
-      </strong>
-      <small>
-        {active ? "Room " + active : "Whole space"} · {stations} student
-        workstations
-      </small>
-      <b>Seats by room</b>
-      {rooms.map(({ name, items }) => {
-        const t = seatTotals(items);
-        return (
-          <div key={name} className="seatSummary">
-            <strong>
-              {name} · {t.student} student {t.student === 1 ? "seat" : "seats"}
-            </strong>
-            <small>
-              {t.advisor} advisor · {t.flex} flex
-            </small>
-          </div>
-        );
-      })}
-      {active && (
-        <small>Stock remaining and additional needs cover all rooms.</small>
-      )}
+      <div className="inventoryTitle">
+        <b>{active ? "Room " + active : "Whole space"}</b>
+        <span>
+          {total} {total === 1 ? "asset" : "assets"}
+        </span>
+      </div>
+      <table className="seatSummary">
+        <caption>Seats by room</caption>
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Student</th>
+            <th>Advisor</th>
+            <th>Flex</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rooms.map(({ name, items }) => {
+            const t = seatTotals(items);
+            return (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{t.student}</td>
+                <td>{t.advisor}</td>
+                <td>{t.flex}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        {!active && (
+          <tfoot>
+            <tr>
+              <th scope="row">All</th>
+              <td>{stations}</td>
+              <td>{seatTotals(all).advisor}</td>
+              <td>{seatTotals(all).flex}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+      {active && <small>Stock totals cover all rooms.</small>}
       <input
         type="search"
         aria-label="Filter inventory"
@@ -742,6 +759,10 @@ function Versions({ state: s, hide }) {
       >
         {plan.shared ? "Stop sharing with members" : "Share with members"}
       </button>
+      <small>
+        Members can keep editable copies of shared versions, including screen
+        images, even after sharing stops.
+      </small>
       {!s.canPublish && !plan.published ? (
         <button
           className="primary"

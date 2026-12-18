@@ -175,6 +175,9 @@ export function installStudio(app, db, authenticated, list, signed) {
         .prepare("SELECT 1 FROM media WHERE id=? AND owner=?")
         .get(id, req.user.id) &&
       !db
+        .prepare("SELECT 1 FROM planners WHERE avatar=? AND disabled=0")
+        .get(id) &&
+      !db
         .prepare(
           "SELECT 1 FROM designs d JOIN design_images img ON img.design=d.id WHERE (d.shared=1 OR (?=1 AND (d.pending=1 OR d.published=1))) AND img.image=? LIMIT 1",
         )

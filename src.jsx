@@ -1,5 +1,5 @@
 import { Files as FileBrowser } from "./Files.jsx";
-import { Accounts, Community, MemberHome } from "./Members.jsx";
+import { Accounts, Community, MemberHome, Floorplans } from "./Members.jsx";
 import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
   defaults,
@@ -11,7 +11,7 @@ import {
   Toasts,
   upload as transfer,
 } from "./Studio.jsx";
-import { Space } from "./Space.jsx";
+
 import { Boards, PublicProjects, projectForm } from "./Boards.jsx";
 import { Answer, Settings, schema } from "./Fields.jsx";
 import { Fa, Picker } from "./Icons.jsx";
@@ -855,7 +855,11 @@ function Admin() {
     try {
       const msg = await action?.();
       const identity = await api("session");
-      if (identity.admin) set(await api("admin"));
+      if (identity.admin) {
+        set(await api("admin"));
+        if (!user && !location.hash && (await api("admin/designs")).length)
+          select("space");
+      }
       identify(identity);
       open(null);
       say(msg || "");
@@ -1172,12 +1176,7 @@ function Admin() {
               ) : kind === "community" ? (
                 <Community api={api} admin />
               ) : kind === "space" ? (
-                <Space
-                  onClose={() => {
-                    history.replaceState(null, "", location.pathname);
-                    select("project");
-                  }}
-                />
+                <Floorplans api={api} />
               ) : review ? (
                 <Review
                   items={items}

@@ -32,15 +32,18 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   function client() {
     let cookie = "";
     return async (path, body, status = 200, method = body ? "POST" : "GET") => {
-      const png = Buffer.isBuffer(body);
+      const png = Buffer.isBuffer(body),
+        form = body instanceof FormData;
       const r = await fetch("http://127.0.0.1:31548/api/" + path, {
         method,
         headers: {
           cookie,
           "X-Move": "1",
-          "Content-Type": png ? "image/png" : "application/json",
+          ...(!form && {
+            "Content-Type": png ? "image/png" : "application/json",
+          }),
         },
-        body: png ? body : JSON.stringify(body),
+        body: png || form ? body : JSON.stringify(body),
       });
       assert.equal(r.status, status, path);
       if (r.headers.has("set-cookie"))
@@ -106,6 +109,55 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   await alice(own, { shared: true });
   assert.equal((await bob("community"))[0].author, "alice");
   await bob(view);
+  await alice("profile", { displayName: "A. Planner", avatar: null });
+  assert.equal((await bob("community"))[0].author, "A. Planner");
+  assert.equal((await alice("session")).username, "alice");
+  const upload = new FormData();
+  const picture = await sharp({
+    create: { width: 64, height: 64, channels: 3, background: "#008965" },
+  })
+    .png()
+    .toBuffer();
+  upload.append("file", new Blob([picture], { type: "image/png" }), "demo.png");
+  const imageId = (await alice("admin/media", upload)).id;
+  await bob("profile", { displayName: "B", avatar: imageId }, 400);
+  const screen = {
+    kind: "wall",
+    x: 3,
+    z: 1,
+    angle: 0,
+    color: "#112233",
+    screen: imageId,
+  };
+  const monitor = {
+    ...screen,
+    kind: "computer",
+    screen: undefined,
+    desks: [["mini"]],
+    displays: { "0-mini-0": { image: imageId, mode: "fill" } },
+  };
+  const source = await alice(designs, { ...draft, objects: [screen, monitor] });
+  const copyPath = "community/" + source.id + "/copy";
+  await bob(copyPath, {}, 404);
+  await alice(designs + "/" + source.id, { shared: true });
+  const copy = await bob(copyPath, {});
+  await alice(designs + "/" + source.id, { shared: false });
+  await bob(copyPath, {}, 404);
+  const privateCopy = await bob(designs + "/" + copy.file);
+  assert.equal(privateCopy.version, 1);
+  assert.equal(
+    privateCopy.published + privateCopy.pending + privateCopy.shared,
+    0,
+  );
+  assert.notEqual(privateCopy.objects[0].screen, imageId);
+  assert.equal(
+    privateCopy.objects[1].displays["0-mini-0"].image,
+    privateCopy.objects[0].screen,
+  );
+  assert.equal((await bob(designs, privateCopy)).version, 2);
+  await alice(designs + "/" + copy.file, undefined, 404);
+  await guest("designs/" + copy.file, undefined, 404);
+
   await alice(own, { shared: false });
   await alice(own, { pending: true });
   await bob(view, undefined, 404);

@@ -5,7 +5,7 @@ import { Fa } from "./Icons.jsx";
 import "./space.css";
 
 // Split edges once so the drawing and solid model share every opening.
-function layout(data) {
+export function layout(data) {
   const segments = [];
   for (const [id, , , points, holes] of data.rooms) {
     let n = 0;

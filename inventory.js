@@ -25,6 +25,10 @@ export function inventory(app, db, list) {
     function add(id, location) {
       if (id && rows.has(id)) rows.get(id).locations.push(location);
     }
+    for (const profile of db
+      .prepare("SELECT username,avatar FROM planners WHERE avatar IS NOT NULL")
+      .iterate())
+      add(profile.avatar, "Profiles / " + profile.username);
     for (const item of list(
       "kind IN ('site','form','page','project','document')",
     )) {

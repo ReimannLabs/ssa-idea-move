@@ -143,17 +143,72 @@ export function designs(app, db, signed, authenticated) {
       .all(+!!req.user.admin);
     const users = new Map(
       db
-        .prepare("SELECT id,username FROM planners")
+        .prepare("SELECT id,username,displayName,avatar FROM planners")
         .all()
-        .map((u) => [u.id, u.username]),
+        .map((u) => [u.id, u]),
     );
     res.json(
       rows.map(({ owner, pending, ...v }) => ({
         ...v,
-        author: users.get(owner) || "Coordinator",
+        mine: owner === req.user.id,
+        author:
+          users.get(owner)?.displayName ||
+          users.get(owner)?.username ||
+          "Coordinator",
+        avatar: users.get(owner)?.avatar,
         pending: req.user.admin ? pending : undefined,
       })),
     );
+  });
+  app.post("/api/community/:id/copy", signed, (req, res) => {
+    const source = db
+      .prepare("SELECT name,body,owner FROM designs WHERE id=? AND shared=1")
+      .get(req.params.id);
+    if (!source)
+      return res
+        .status(404)
+        .json({ error: "This version is no longer shared." });
+    const plan = JSON.parse(source.body),
+      id = randomUUID(),
+      now = Date.now();
+    // Only clone assets referenced by the stored snapshot. Later unsharing or
+    // editing must never invalidate the recipient's private version history.
+    const images = new Map();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const clone = db.prepare(
+        "INSERT INTO media(id,owner,created,filename,bytes) SELECT ?,?,?,'Screen image.webp',bytes FROM media WHERE id=? AND owner=?",
+      );
+      function copyImage(key) {
+        if (!images.has(key)) {
+          const next = randomUUID();
+          if (!clone.run(next, req.user.id, now, key, source.owner).changes)
+            throw Error("Missing screen image");
+          images.set(key, next);
+        }
+        return images.get(key);
+      }
+      for (const item of plan.objects) {
+        if (item.screen) item.screen = copyImage(item.screen);
+        for (const display of Object.values(item.displays || {}))
+          display.image = copyImage(display.image);
+      }
+      db.prepare(
+        "INSERT INTO designs(id,file,name,version,created,owner,body) VALUES(?,?,?,1,?,?,?)",
+      ).run(
+        id,
+        id,
+        ("Copy of " + source.name).slice(0, 100),
+        now,
+        req.user.id,
+        JSON.stringify(plan),
+      );
+      db.exec("COMMIT");
+      res.json({ file: id });
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   });
   app.get("/api/community/:id", signed, (req, res) => {
     const row = db
