@@ -39,7 +39,16 @@ function finishFor(o, color) {
 // Project by face normal in local feet so neighboring pieces share a grain scale.
 function mapFinish(geometry, kind) {
   const { position: p, normal: n, uv } = geometry.attributes;
-  const span = kind === "fabric" ? 2.5 : 5;
+  const span = {
+    fabric: 1,
+    wood: 2.6,
+    metal: 1.5,
+    block: 16 / 3,
+    plaster: 4,
+    planks: 8,
+    terrazzo: 4,
+    carpet: 8,
+  }[kind];
   for (let i = 0; i < p.count; i++) {
     const side = Math.abs(n.getX(i)) > 0.7,
       top = Math.abs(n.getY(i)) > 0.7;
@@ -63,41 +72,86 @@ export function mount(
     antialias: true,
     powerPreference: capture ? "high-performance" : "default",
   });
-  const finishes = new Map();
-  async function applyFinishes(size) {
-    const entries = await Promise.all(
-      [...finishes].map(async ([name, set]) => {
-        if (!set[size])
-          set[size] = new T.TextureLoader()
-            .loadAsync("/finishes/" + name + size + ".webp")
-            .then((map) => {
-              if (closed) {
-                map.dispose();
-                return null;
-              }
-              map.wrapS = map.wrapT = T.RepeatWrapping;
-              map.anisotropy = Math.min(
-                4,
-                renderer.capabilities.getMaxAnisotropy(),
-              );
-              return map;
-            })
-            .catch(() => {
-              delete set[size];
-              return null;
-            });
-        return [set, await set[size]];
-      }),
+  // Store only the red channel of the grayscale maps on the GPU.
+  const surfaces = [],
+    maps = new Map();
+  function surface(mesh, kind) {
+    if (!capture) return;
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+        #ifdef USE_MAP
+          diffuseColor.rgb *= texture2D(map,vMapUv).r / 0.9;
+        #endif
+      `,
+      );
+    };
+    surfaces.push({ mesh, kind, color: mesh.material.color.clone() });
+  }
+  let generation = 0;
+  async function applyFinishes(size, options) {
+    const request = ++generation;
+    const entries = surfaces.map((s) => ({
+      ...s,
+      name: options[s.kind] ?? s.kind,
+    }));
+    const names = [...new Set(entries.map((s) => s.name).filter(Boolean))];
+    const loaded = new Map(
+      await Promise.all(
+        names.map(async (name) => {
+          const key = name + size;
+          if (!maps.has(key))
+            maps.set(
+              key,
+              new T.TextureLoader()
+                .loadAsync("/finishes/" + key + ".webp")
+                .then((map) => {
+                  if (closed) {
+                    map.dispose();
+                    return null;
+                  }
+                  map.format = T.RedFormat;
+                  map.wrapS = map.wrapT = T.RepeatWrapping;
+                  map.anisotropy = Math.min(
+                    4,
+                    renderer.capabilities.getMaxAnisotropy(),
+                  );
+                  return map;
+                })
+                .catch(() => {
+                  maps.delete(key);
+                  return null;
+                }),
+            );
+          return [name, await maps.get(key)];
+        }),
+      ),
     );
-    if (closed) return false;
-    for (const [set, map] of entries) {
-      for (const mat of set.materials) {
-        if (!map) continue;
-        if (!mat.map) mat.needsUpdate = true;
-        mat.map = map;
+    if (closed || request !== generation) return false;
+    for (const { mesh, name, kind, color } of entries) {
+      const mat = mesh.material;
+      if (kind === "floor")
+        mat.color.set(
+          { terrazzo: 0xd6d1c6, planks: 0xd2ac7c, carpet: 0x808e90 }[name] ??
+            color,
+        );
+      const map = loaded.get(name) || null;
+      if (!!mat.map !== !!map) mat.needsUpdate = true;
+      if (map && mat.userData.finish !== name) {
+        mapFinish(mesh.geometry, name);
+        mesh.geometry.attributes.uv.needsUpdate = true;
+        mat.userData.finish = name;
       }
+      mat.map = map;
     }
-    return entries.every(([, map]) => map);
+    if (size === 512)
+      for (const [key, promise] of maps)
+        if (key.endsWith("4096")) {
+          promise.then((map) => map?.dispose());
+          maps.delete(key);
+        }
+    return names.every((name) => loaded.get(name));
   }
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -162,7 +216,9 @@ export function mount(
       overlays.push(overlay);
       scene.add(overlay);
     }
-    return mesh(geo, color);
+    const floor = mesh(geo, color);
+    surface(floor, "floor");
+    return floor;
   }
   if (data.hall) slab(data.hall, 0xd9c6a5);
   for (const [id, , [x, z], points] of data.rooms) {
@@ -224,6 +280,7 @@ export function mount(
           ),
         0xf9f6e8,
       );
+      surface(finish, "wall");
       if (capture) walls.push({ finish, u, v });
       paint.push({ finish, room, key, color: 0xf9f6e8 });
       box(frame, 8.9, 0.15, 0.69, l + 0.65);
@@ -250,6 +307,7 @@ export function mount(
   for (const { color, geos, painted, room, key, u, v } of groups.values()) {
     const finish = mesh(mergeGeometries(geos), color);
     if (capture) walls.push({ finish, u, v });
+    if (color === 0xf9f6e8) surface(finish, "wall");
     if (painted) paint.push({ finish, room, key, color });
     geos.forEach((g) => g.dispose());
   }
@@ -558,9 +616,7 @@ export function mount(
             const m = mesh(mergeGeometries(geos), color);
             const name = capture && finishFor(o, color);
             if (name) {
-              mapFinish(m.geometry, name);
-              if (!finishes.has(name)) finishes.set(name, { materials: [] });
-              finishes.get(name).materials.push(m.material);
+              surface(m, name);
               m.material.roughness =
                 name === "fabric" ? 0.95 : name === "wood" ? 0.62 : 0.47;
               if (name === "metal") m.material.metalness = 0.32;
@@ -622,8 +678,8 @@ export function mount(
     },
     dispose() {
       closed = true;
-      for (const set of finishes.values())
-        for (const n of [256, 2048]) set[n]?.then((map) => map?.dispose());
+      for (const promise of maps.values())
+        promise.then((map) => map?.dispose());
       for (const group of furniture) discard(group);
       stop();
       outlines.forEach(clearOutline);

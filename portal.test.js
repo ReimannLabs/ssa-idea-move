@@ -533,6 +533,10 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
+  const maps = new Set();
+  page.on("request", (r) => {
+    if (r.url().includes("/finishes/")) maps.add(r.url().split("/").pop());
+  });
   await click("Render");
   const render = page.getByRole("dialog", { name: "Render image" });
   await render.getByRole("combobox", { name: "Space" }).selectOption("A");
@@ -544,10 +548,21 @@ test("private workspace, public surveys, file library and CSV import", async (t)
       () => !!document.createElement("canvas").getContext("webgl2"),
     )
   ) {
+    const wall = render.getByLabel("Wall finish"),
+      floor = render.getByLabel("Floor finish");
+    assert.equal(await wall.inputValue(), "block");
+    assert.equal(await floor.inputValue(), "terrazzo");
+    const download = render.getByRole("button", { name: "Download PNG" });
+    await render.locator("button.primary:enabled").waitFor();
+    assert.ok(maps.has("block512.webp") && maps.has("terrazzo512.webp"));
+    assert.ok(![...maps].some((m) => m.endsWith("4096.webp")));
+    await wall.selectOption("plaster");
+    await floor.selectOption("planks");
     const [image] = await Promise.all([
       page.waitForEvent("download"),
-      click("Download PNG"),
+      download.click(),
     ]);
+    assert.ok(maps.has("plaster4096.webp") && maps.has("planks4096.webp"));
     const png = sharp(await image.path());
     const info = await png.metadata();
     assert.deepEqual(

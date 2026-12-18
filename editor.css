@@ -820,3 +820,15 @@ body:has(.plannerApp) {
     stroke-dashoffset: 0;
   }
 }
+.renderBody .renderFinishes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 18px;
+}
+.renderFinishes select {
+  max-width: 100%;
+}
+@media (max-width: 500px) {
+  .renderBody .renderFinishes {
+    grid-template-columns: 1fr;
+  }
+}

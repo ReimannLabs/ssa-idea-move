@@ -114,7 +114,11 @@ Rendering requires WebGL 2. The browser chooses the graphics device. For Firefox
 
 **Files → Library** shows private file uploads. **All site files** also includes gallery photos, the imported building plan, profile pictures, survey, document and page images, TV images and unattached media. Only coordinators can access the inventory. This includes TV images from private versions and the corresponding project and version labels. Select a file to see all its locations. Library files can be deleted here. Manage embedded images in their source editors. CSV response imports retain the parsed answers, not the original file. Client-side PNG exports stay on the user's device.
 
-The preview uses 256 px textures. PNG export loads 2048 px textures for finishes used in the scene. The editor uses solid colors. Grayscale WebP maps in public/finishes are adapted from Poly Haven [CC0](https://polyhaven.com/license) diffuse maps.
+In **Render**, choose a wall and floor finish for the selected room or whole layout. The choices apply to this render session. Painted cinderblock uses nominal 8 × 16 inch units and preserves the wall paint. The editor stays flat shaded. Preview maps are 512 px. Export loads 4096 px maps for the selected materials, then releases them.
 
-- [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios Savva and Rico Cilliers
-- [Denim Fabric](https://polyhaven.com/a/denim_fabric) and [Metal Plate](https://polyhaven.com/a/metal_plate) by Rob Tuytel
+The satin metal grain and staggered mortar joints are generated patterns. The other grayscale maps in public/finishes are adapted from Poly Haven [CC0](https://polyhaven.com/license) photographs.
+
+- [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) by Jenelle van Heerden
+- [Denim Fabric 05](https://polyhaven.com/a/denim_fabric_05) by colormass and Rico Cilliers
+- [Concrete Block Wall](https://polyhaven.com/a/concrete_block_wall) by Charlotte Baglioni and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel
+- [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles) by Amal Kumar, [Dirty Carpet](https://polyhaven.com/a/dirty_carpet) by Rohit Seervi and [Laminate Floor 02](https://polyhaven.com/a/laminate_floor_02) by Charlotte Baglioni and Dario Barresi

@@ -25,6 +25,7 @@ export function Render({ data, plan, active, close }) {
     view = useRef();
   const [room, choose] = useState(active || ""),
     [width, size] = useState(1920);
+  const [materials, finish] = useState({ wall: "block", floor: "terrazzo" });
   const [settings, set] = useState({
     yaw: 45,
     tilt: 42,
@@ -75,11 +76,7 @@ export function Render({ data, plan, active, close }) {
             ? plan.objects.filter((o) => inRoom(o, selected[3]))
             : plan.objects,
         });
-        const [images, ready] = await Promise.all([
-          scene.images(),
-          scene.applyFinishes(256),
-        ]);
-        if (!closed && !ready) warn("Some preview textures couldn’t load.");
+        const images = await scene.images();
         if (!closed) report((old) => (old === "Loading preview…" ? "" : old));
         if (!closed && images.includes(false))
           warn("Some TV images could not load. Those screens will be blank.");
@@ -91,8 +88,23 @@ export function Render({ data, plan, active, close }) {
       view.current = null;
     };
   }, [room, data, plan.objects, plan.colors]);
+  const [changing, change] = useState(false);
   useEffect(() => {
     if (status || !view.current) return;
+    let cancel = false;
+    const scene = view.current;
+    change(true);
+    scene.applyFinishes(512, materials).then((ok) => {
+      if (cancel) return;
+      if (!ok) warn("Some preview textures couldn’t load.");
+      change(false);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [materials, status, room]);
+  useEffect(() => {
+    if (changing || status || !view.current) return;
     const id = requestAnimationFrame(() => {
       try {
         view.current?.frame(settings);
@@ -101,12 +113,12 @@ export function Render({ data, plan, active, close }) {
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [settings, status, room]);
+  }, [settings, status, room, changing, materials]);
   async function download() {
     work(true);
     const scene = view.current;
     try {
-      if (!(await scene.applyFinishes(2048))) throw Error();
+      if (!(await scene.applyFinishes(4096, materials))) throw Error();
       if (scene !== view.current) return;
       scene.frame(settings);
       const blob = await scene.png(width);
@@ -129,7 +141,7 @@ export function Render({ data, plan, active, close }) {
       warn("Couldn’t render this image. Try a lower resolution.");
     } finally {
       if (scene === view.current) {
-        await scene.applyFinishes(256);
+        await scene.applyFinishes(512, materials);
         if (scene === view.current) scene.frame(settings);
       }
       work(false);
@@ -158,6 +170,33 @@ export function Render({ data, plan, active, close }) {
             {status && <span role="status">{status}</span>}
           </div>
           <small>800 × 450 preview · High-resolution textures on export</small>
+          <fieldset className="renderFinishes" disabled={busy}>
+            <label>
+              Wall finish
+              <select
+                value={materials.wall}
+                onChange={(e) => finish({ ...materials, wall: e.target.value })}
+              >
+                <option value="block">Painted cinderblock</option>
+                <option value="plaster">Fine plaster</option>
+                <option value="">Smooth paint</option>
+              </select>
+            </label>
+            <label>
+              Floor finish
+              <select
+                value={materials.floor}
+                onChange={(e) =>
+                  finish({ ...materials, floor: e.target.value })
+                }
+              >
+                <option value="terrazzo">Terrazzo tile</option>
+                <option value="carpet">Gray carpet tile</option>
+                <option value="planks">Oak laminate</option>
+                <option value="">Original solid color</option>
+              </select>
+            </label>
+          </fieldset>
           {error && <p role="alert">{error}</p>}
         </div>
         <fieldset disabled={busy}>
@@ -254,7 +293,7 @@ export function Render({ data, plan, active, close }) {
           </label>
           <button
             className="primary"
-            disabled={!!status || busy}
+            disabled={!!status || busy || changing}
             onClick={download}
           >
             <Fa name="download" />
