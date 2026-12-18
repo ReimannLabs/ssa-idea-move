@@ -1,0 +1,26 @@
+body {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: #edf3f1;
+  color: #29423b;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  text-align: center;
+}
+main {
+  padding: 2vw;
+}
+img {
+  display: block;
+  max-width: 96vw;
+  max-height: 82dvh;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 5px 25px #102c2114;
+}
+strong {
+  color: #006344;
+}

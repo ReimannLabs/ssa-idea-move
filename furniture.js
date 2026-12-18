@@ -60,6 +60,7 @@ export function screens(o) {
     h = (w * 9) / 16;
   return { w, h, y: o.kind === "wall" ? 5.45 : 4.35 };
 }
+export const roundTable = (k) => k === "blueRound" || k === "round";
 export function desktops(o) {
   const k = o.kind;
   if (paired(k)) {
@@ -82,7 +83,7 @@ export function desktops(o) {
       [-2.8, 2.5, 0.1, 1],
     ];
   if (k === "station") return [[0, 2.6, -1.1, 1]];
-  if (k === "blueRound")
+  if (roundTable(k))
     return [
       [0, 2.5, 1.48, 1],
       [-1.48, 2.5, 0, 1],
@@ -140,7 +141,7 @@ function validDetails(o) {
 }
 export const chairKinds = ["seat", "mesh", "meshArms", "grayMesh", "visitor"];
 export const dividable = (k) =>
-  ["blueRound", "mobile", "adjustable"].includes(k);
+  ["round", "blueRound", "mobile", "adjustable"].includes(k);
 export function capacity(o) {
   if (o.kind === "advisor") return 1;
   if (["round", "blueRound"].includes(o.kind)) return 4;
@@ -241,26 +242,37 @@ const widths = {
 };
 export function fits(o, slot, devices) {
   const k = o.kind;
-  if (
-    k === "blueRound" &&
-    devices.some((v) => !["macbook", "book"].includes(v))
-  )
-    return false;
+  if (roundTable(k)) {
+    if (o.gear?.length && devices.length) return false;
+    // Older plain tables could hold a single centered Mac mini setup.
+    if (
+      devices.includes("mini") ||
+      o.desks?.some((d, i) => i !== slot && d.includes("mini"))
+    ) {
+      return (
+        k === "round" &&
+        !o.partitions &&
+        slot === 0 &&
+        !o.desks?.slice(1).some((d) => d.length) &&
+        devices.reduce((n, v) => n + widths[v], 0) <= 3.8
+      );
+    }
+    return (
+      devices.every((v) => ["macbook", "ipad", "book"].includes(v)) &&
+      new Set(devices).size === devices.length
+    );
+  }
   const width =
-    k === "blueRound"
-      ? 2
-      : paired(k) || k === "station" || k === "cube"
-        ? 4.5
-        : k === "advisor"
-          ? slot === 2
-            ? 3.6
-            : 7
-          : k === "round"
-            ? 3.8
-            : dimensions(o)[1];
+    paired(k) || k === "station" || k === "cube"
+      ? 4.5
+      : k === "advisor"
+        ? slot === 2
+          ? 3.6
+          : 7
+        : dimensions(o)[1];
   const room = devices.reduce((sum, d) => sum + widths[d], 0);
   if (o.gear?.length && room > 0) return false;
-  if (o.partitions && k !== "blueRound") {
+  if (o.partitions) {
     const columns = Math.min(
       capacity(o) / 2,
       Math.max(2, o.seats?.length || 0),
@@ -293,22 +305,28 @@ function furnishDesks(o, pieces) {
   const tops = desktops(o);
   o.desks?.forEach((devices, i) => {
     const [x, y, z, s] = tops[i];
-    const yaw =
-      o.kind === "blueRound"
-        ? i * 90
-        : o.kind === "advisor" && i === 2
-          ? -90
-          : s < 0
-            ? 180
-            : 0;
+    const circular = roundTable(o.kind);
+    const quarter =
+      circular &&
+      (o.partitions ||
+        o.seats?.length > 1 ||
+        o.desks.some((d, j) => j !== i && d.length));
+    let radial = 0;
+    const yaw = roundTable(o.kind)
+      ? i * 90
+      : o.kind === "advisor" && i === 2
+        ? -90
+        : s < 0
+          ? 180
+          : 0;
     const cs = Math.round(Math.cos((yaw * Math.PI) / 180)),
       sn = Math.round(Math.sin((yaw * Math.PI) / 180));
     const put = (c, u, h, v, a, b, t, face) =>
       pieces.push({
         c,
-        x: x + cs * u - sn * v,
+        x: x + cs * u - sn * (v + radial),
         y: y + h,
-        z: z + sn * u + cs * v,
+        z: z + sn * u + cs * (v + radial),
         a: sn ? b : a,
         b: sn ? a : b,
         h: t,
@@ -321,12 +339,23 @@ function furnishDesks(o, pieces) {
     for (const k of devices) {
       let p = left + widths[k] / 2;
       left += widths[k];
-      if (o.partitions && o.kind !== "blueRound") {
+      if (o.partitions && !roundTable(o.kind)) {
         const cols = Math.min(
           capacity(o) / 2,
           Math.max(2, o.seats?.length || 0),
         );
         p = dimensions(o)[1] * ((index++ + 0.5) / cols - 0.5);
+      }
+      if (circular) {
+        // Fit the 90-degree wedge by moving the laptop inward and placing
+        // the two smaller items side by side near the rim.
+        radial = devices.includes("mini") ? -1.48 : 0;
+        if (quarter && devices.length === 3) {
+          p = k === "macbook" ? 0 : k === "book" ? -0.36 : 0.36;
+          radial = k === "macbook" ? -0.46 : k === "ipad" ? 0.27 : 0.42;
+        } else if (quarter) {
+          radial = k === "ipad" ? -0.04 : 0.11;
+        }
       }
       if (k === "macbook") {
         put("#b6bfc4", p, 0, 0, 1.12, 0.76, 0.05);
@@ -442,7 +471,11 @@ export function validOptions(o) {
   if (
     o.desks?.some(
       (items, i) =>
-        (items.filter((v) => v === "mini").length > 1 || o.partitions) &&
+        (items.filter((v) => v === "mini").length > 1 ||
+          o.partitions ||
+          (roundTable(o.kind) &&
+            o.desks.slice(1).some((d) => d.length) &&
+            items.length)) &&
         !fits(o, i, items),
     )
   )

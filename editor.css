@@ -948,3 +948,52 @@ body:has(.plannerApp) {
   background: #edf6f2;
   border-radius: 8px;
 }
+.renderActions,
+.renderLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.renderActions {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+.renderActions .renderLinks {
+  margin-right: auto;
+}
+.renderLinks a {
+  color: var(--pine);
+  font-weight: 600;
+  padding-right: 8px;
+}
+.renderLinks input {
+  width: 100%;
+  min-width: 0;
+}
+.sharedImages article {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.sharedImages article img {
+  width: min(210px, 100%);
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #edf3f1;
+}
+.sharedImages time {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.sharedImages .renderLinks button:last-of-type {
+  color: #962b25;
+}

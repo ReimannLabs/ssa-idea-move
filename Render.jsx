@@ -9,7 +9,100 @@ const angles = {
   "Back right": [135, 42],
   Overhead: [0, 90],
 };
-export function Render({ data, plan, active, close }) {
+const endpoint = "/api/admin/renders";
+const publicURL = (id) => location.origin + "/renders/" + id;
+function LinkActions({ id, remove }) {
+  const [message, notify] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(publicURL(id));
+      notify("Copied");
+    } catch {
+      notify("Select the link to copy it.");
+    }
+  }
+  return (
+    <div className="renderLinks">
+      <a href={publicURL(id)} target="_blank" rel="noreferrer">
+        Open image <Fa name="arrow-up-right-from-square" size={12} />
+      </a>
+      <button onClick={copy}>
+        <Fa name="copy" /> Copy link
+      </button>
+      {remove && <button onClick={remove}>Delete</button>}
+      {message && <small role="status">{message}</small>}
+      {message.startsWith("Select") && (
+        <input
+          aria-label="Public link"
+          readOnly
+          value={publicURL(id)}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
+    </div>
+  );
+}
+function SharedImages({ back }) {
+  const [rows, setRows] = useState(null),
+    [error, warn] = useState("");
+  useEffect(() => {
+    fetch(endpoint)
+      .then((res) => {
+        if (!res.ok) throw Error();
+        return res.json();
+      })
+      .then(setRows)
+      .catch(() => warn("Could not load your shared images."));
+  }, []);
+  async function remove(id) {
+    if (
+      !confirm(
+        "Delete this public image? Its link will permanently show a deletion notice.",
+      )
+    )
+      return;
+    try {
+      const res = await fetch(endpoint + "/" + id, {
+        method: "DELETE",
+        headers: { "X-Move": "1" },
+      });
+      if (!res.ok && res.status !== 404) throw Error();
+      setRows((old) => old.filter((row) => row.id !== id));
+      warn("");
+    } catch {
+      warn("Could not delete the image. Try again.");
+    }
+  }
+  return (
+    <div className="sharedImages">
+      <button onClick={back}>
+        <Fa name="arrow-left" /> Back to render
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {!rows && !error && <p role="status">Loading images…</p>}
+      {rows?.length === 0 && <p>You haven’t shared any renders yet.</p>}
+      {rows?.map(({ id, created }) => (
+        <article key={id}>
+          <img
+            loading="lazy"
+            src={publicURL(id) + "/image"}
+            alt="Floorplan render"
+          />
+          <div>
+            <time dateTime={new Date(created).toISOString()}>
+              {new Date(created).toLocaleString()}
+            </time>
+            <LinkActions id={id} remove={() => remove(id)} />
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+export function Render({ data, plan, active, close, canPublish }) {
+  const [manage, showList] = useState(false),
+    [shared, published] = useState(null);
+
   const dialog = useRef(),
     host = useRef(),
     view = useRef();
@@ -104,8 +197,17 @@ export function Render({ data, plan, active, close }) {
     });
     return () => cancelAnimationFrame(id);
   }, [settings, status, room, changing, materials]);
-  async function download() {
-    work(true);
+  async function download(share = false) {
+    if (
+      share &&
+      !confirm(
+        "Publish this image and your username? Anyone with the link can view it, including any images visible on screens.",
+      )
+    )
+      return;
+    work(share ? "share" : "download");
+    published(null);
+    warn("");
     const scene = view.current;
     try {
       if (!(await scene.applyFinishes(4096, materials))) throw Error();
@@ -113,6 +215,22 @@ export function Render({ data, plan, active, close }) {
       scene.frame(settings);
       const blob = await scene.png(width);
       if (scene !== view.current) return;
+      if (share) {
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "X-Move": "1", "Content-Type": "image/png" },
+            body: blob,
+          });
+          if (!res.ok) throw Error();
+          published((await res.json()).id);
+        } catch {
+          warn(
+            "Could not share this render. Check your connection and publishing permission.",
+          );
+        }
+        return;
+      }
       const a = document.createElement("a");
       const url = URL.createObjectURL(blob);
       a.href = url;
@@ -145,7 +263,7 @@ export function Render({ data, plan, active, close }) {
       onClose={close}
     >
       <div className="renderHeading">
-        <h2 id="renderTitle">Render image</h2>
+        <h2 id="renderTitle">{manage ? "Shared images" : "Render image"}</h2>
         <button
           aria-label="Close render"
           onClick={() => dialog.current.close()}
@@ -153,143 +271,176 @@ export function Render({ data, plan, active, close }) {
           <Fa name="xmark" />
         </button>
       </div>
-      <div className="renderBody">
-        <div>
-          <div className="renderPreview">
-            <div ref={host} />
-            {status && <span role="status">{status}</span>}
+      {manage && <SharedImages back={() => showList(false)} />}
+      <div hidden={manage}>
+        <div className="renderBody">
+          <div>
+            <div className="renderPreview">
+              <div ref={host} />
+              {status && <span role="status">{status}</span>}
+            </div>
+            <small>
+              800 × 450 preview · High-resolution textures on export
+            </small>
+            <fieldset className="renderFinishes" disabled={busy}>
+              <label>
+                Wall finish
+                <select
+                  value={materials.wall}
+                  onChange={(e) =>
+                    finish({ ...materials, wall: e.target.value })
+                  }
+                >
+                  <option value="block">Painted cinderblock</option>
+                  <option value="plaster">Fine plaster</option>
+                  <option value="">Smooth paint</option>
+                </select>
+              </label>
+              <label>
+                Floor finish
+                <select
+                  value={materials.floor}
+                  onChange={(e) =>
+                    finish({ ...materials, floor: e.target.value })
+                  }
+                >
+                  <option value="terrazzo">Terrazzo tile</option>
+                  <option value="carpet">Gray carpet tile</option>
+                  <option value="planks">Oak laminate</option>
+                  <option value="">Original solid color</option>
+                </select>
+              </label>
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
           </div>
-          <small>800 × 450 preview · High-resolution textures on export</small>
-          <fieldset className="renderFinishes" disabled={busy}>
+          <fieldset disabled={busy}>
             <label>
-              Wall finish
+              Space
               <select
-                value={materials.wall}
-                onChange={(e) => finish({ ...materials, wall: e.target.value })}
+                value={room}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  patch({ cutaway: !!e.target.value });
+                }}
               >
-                <option value="block">Painted cinderblock</option>
-                <option value="plaster">Fine plaster</option>
-                <option value="">Smooth paint</option>
+                <option value="">Whole space</option>
+                {data.rooms.map(([id]) => (
+                  <option key={id} value={id}>
+                    Room {id}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
-              Floor finish
+              Camera angle
               <select
-                value={materials.floor}
-                onChange={(e) =>
-                  finish({ ...materials, floor: e.target.value })
+                value={
+                  Object.keys(angles).find(
+                    (k) =>
+                      angles[k][0] === settings.yaw &&
+                      angles[k][1] === settings.tilt,
+                  ) || ""
                 }
+                onChange={(e) => {
+                  const [yaw, tilt] = angles[e.target.value];
+                  patch({ yaw, tilt });
+                }}
               >
-                <option value="terrazzo">Terrazzo tile</option>
-                <option value="carpet">Gray carpet tile</option>
-                <option value="planks">Oak laminate</option>
-                <option value="">Original solid color</option>
+                {Object.keys(angles).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+                <option disabled value="">
+                  Custom
+                </option>
               </select>
+            </label>
+            {["yaw", "tilt"].map((k) => (
+              <label key={k}>
+                {k === "yaw" ? "Rotation" : "Elevation"} · {settings[k]}°
+                <input
+                  type="range"
+                  min={k === "yaw" ? 0 : 10}
+                  max={k === "yaw" ? 359 : 90}
+                  value={settings[k]}
+                  onChange={(e) => patch({ [k]: +e.target.value })}
+                />
+              </label>
+            ))}
+            <label>
+              Resolution
+              <select value={width} onChange={(e) => size(+e.target.value)}>
+                {[1280, 1920, 3840].map((w) => (
+                  <option key={w} value={w}>
+                    {w} × {(w * 9) / 16}
+                    {w === 3840 ? " · 4K" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Background
+              <select
+                value={settings.background}
+                onChange={(e) => patch({ background: e.target.value })}
+              >
+                <option value="#f2f5f4">Mist</option>
+                <option value="#ffffff">White</option>
+                <option value="">Transparent</option>
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.cutaway}
+                disabled={settings.tilt === 90}
+                onChange={(e) => patch({ cutaway: e.target.checked })}
+              />
+              Hide near walls
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.shadows}
+                onChange={(e) => patch({ shadows: e.target.checked })}
+              />
+              Shadows
             </label>
           </fieldset>
-          {error && <p role="alert">{error}</p>}
         </div>
-        <fieldset disabled={busy}>
-          <label>
-            Space
-            <select
-              value={room}
-              onChange={(e) => {
-                choose(e.target.value);
-                patch({ cutaway: !!e.target.value });
-              }}
-            >
-              <option value="">Whole space</option>
-              {data.rooms.map(([id]) => (
-                <option key={id} value={id}>
-                  Room {id}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Camera angle
-            <select
-              value={
-                Object.keys(angles).find(
-                  (k) =>
-                    angles[k][0] === settings.yaw &&
-                    angles[k][1] === settings.tilt,
-                ) || ""
-              }
-              onChange={(e) => {
-                const [yaw, tilt] = angles[e.target.value];
-                patch({ yaw, tilt });
-              }}
-            >
-              {Object.keys(angles).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-              <option disabled value="">
-                Custom
-              </option>
-            </select>
-          </label>
-          {["yaw", "tilt"].map((k) => (
-            <label key={k}>
-              {k === "yaw" ? "Rotation" : "Elevation"} · {settings[k]}°
-              <input
-                type="range"
-                min={k === "yaw" ? 0 : 10}
-                max={k === "yaw" ? 359 : 90}
-                value={settings[k]}
-                onChange={(e) => patch({ [k]: +e.target.value })}
-              />
-            </label>
-          ))}
-          <label>
-            Resolution
-            <select value={width} onChange={(e) => size(+e.target.value)}>
-              {[1280, 1920, 3840].map((w) => (
-                <option key={w} value={w}>
-                  {w} × {(w * 9) / 16}
-                  {w === 3840 ? " · 4K" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Background
-            <select
-              value={settings.background}
-              onChange={(e) => patch({ background: e.target.value })}
-            >
-              <option value="#f2f5f4">Mist</option>
-              <option value="#ffffff">White</option>
-              <option value="">Transparent</option>
-            </select>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.cutaway}
-              disabled={settings.tilt === 90}
-              onChange={(e) => patch({ cutaway: e.target.checked })}
-            />
-            Hide near walls
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.shadows}
-              onChange={(e) => patch({ shadows: e.target.checked })}
-            />
-            Shadows
-          </label>
+        <div className="renderActions">
+          {shared && <LinkActions key={shared} id={shared} />}
           <button
             className="primary"
             disabled={!!status || busy || changing}
-            onClick={download}
+            onClick={() => download()}
           >
             <Fa name="download" />
-            {busy ? "Rendering…" : "Download PNG"}
+            {busy === "download" ? "Rendering…" : "Download PNG"}
           </button>
-        </fieldset>
+          <button
+            title={
+              canPublish
+                ? "Create a public link"
+                : "Public publishing permission required"
+            }
+            disabled={!canPublish || !!status || busy || changing}
+            onClick={() => download(true)}
+          >
+            <Fa name="link" />
+            {busy === "share" ? "Sharing…" : "Share image link"}
+          </button>
+          <button
+            disabled={!!busy}
+            aria-label="Manage shared images"
+            title="Manage shared images"
+            onClick={() => {
+              published(null);
+              showList(true);
+            }}
+          >
+            <Fa name="bars" />
+          </button>
+        </div>
       </div>
     </dialog>
   );

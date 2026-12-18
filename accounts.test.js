@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import test from "node:test";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
@@ -30,11 +31,16 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   ]);
   function client() {
     let cookie = "";
-    return async (path, body, status = 200) => {
+    return async (path, body, status = 200, method = body ? "POST" : "GET") => {
+      const png = Buffer.isBuffer(body);
       const r = await fetch("http://127.0.0.1:31548/api/" + path, {
-        method: body ? "POST" : "GET",
-        headers: { cookie, "X-Move": "1", "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        method,
+        headers: {
+          cookie,
+          "X-Move": "1",
+          "Content-Type": png ? "image/png" : "application/json",
+        },
+        body: png ? body : JSON.stringify(body),
       });
       assert.equal(r.status, status, path);
       if (r.headers.has("set-cookie"))
@@ -76,6 +82,9 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
     await who("admin/logout", {});
     await who("login", { username, password: setup.password });
   }
+  await guest("admin/renders", undefined, 401);
+  await alice("admin/renders", {}, 403);
+  assert.deepEqual(await alice("admin/renders"), []);
   await alice(accounts, undefined, 403);
   await alice("admin", undefined, 403);
   await alice("admin/space", {}, 403);
@@ -113,7 +122,25 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   const { id } = await alice("session");
   await admin(accounts, { id, action: "publisher", enabled: true });
   await alice(own, { published: true });
+  const renders = "admin/renders";
+  const image = await sharp({
+    create: { width: 1280, height: 720, channels: 3, background: "#006344" },
+  })
+    .png()
+    .toBuffer();
+  const links = await Promise.all([
+    alice(renders, image),
+    alice(renders, image),
+  ]);
+  assert.notEqual(links[0].id, links[1].id);
+  assert.equal((await alice(renders)).length, 2);
+  assert.deepEqual(await bob(renders), []);
+  const link = renders + "/" + links[0].id;
+  await bob(link, undefined, 404, "DELETE");
+  assert.equal((await alice(renders)).length, 2);
   await admin(accounts, { id, action: "publisher", enabled: false });
+  await alice(link, undefined, 204, "DELETE");
+  assert.equal((await alice(renders)).length, 1);
   await alice(own, { published: false });
   await alice(own, { published: true }, 403);
   await admin(accounts, { id, action: "disabled", enabled: true });

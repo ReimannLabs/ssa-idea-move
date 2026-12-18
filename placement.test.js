@@ -300,3 +300,35 @@ test("multi-selected desks line up flush on a wall and stay clear of doors", () 
   );
   assert.equal(wallRow([...desks, { kind: "seat" }], room), undefined);
 });
+
+test("each divided round table quadrant fits a MacBook, iPad and notebook", () => {
+  for (const kind of ["round", "blueRound"]) {
+    const devices = ["book", "macbook", "ipad"];
+    const o = {
+      kind,
+      partitions: true,
+      seats: Array(4).fill("seat"),
+      desks: Array(4).fill(devices),
+    };
+    assert.ok(validOptions(o));
+    assert.equal(displayKeys(o).length, 4);
+    for (let slot = 0; slot < 4; slot++) {
+      assert.ok(fits(o, slot, devices));
+      assert.ok(fits(o, slot, ["book"]));
+      assert.ok(!fits(o, slot, [...devices, "mini"]));
+    }
+    const items = parts(o).filter(
+      (p) => p.y >= 2.5 && !p.yaw && p.c !== "#5d7372" && p.y < 3.5,
+    );
+    for (const p of items) {
+      if (p.a > 2 || p.b > 2) continue;
+      const x = Math.abs(p.x) + p.a / 2,
+        z = Math.abs(p.z) + p.b / 2;
+      assert.ok(Math.hypot(x, z) < 2.5);
+      assert.ok(
+        Math.max(Math.abs(p.x) - p.a / 2 - z, Math.abs(p.z) - p.b / 2 - x) >
+          0.046,
+      );
+    }
+  }
+});

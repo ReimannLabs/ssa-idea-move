@@ -574,6 +574,33 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     const alpha = (await png.stats()).channels[3];
     assert.equal(alpha.min, 0);
     assert.equal(alpha.max, 255);
+    page.once("dialog", (d) => d.accept());
+    await click("Share image link");
+    const link = render.getByRole("link", { name: "Open image" });
+    await link.waitFor();
+    const url = await link.getAttribute("href");
+    assert.match(url, /\/renders\/[a-f0-9]{48}$/);
+    const html = await (await fetch(url)).text();
+    assert.match(html, /Exported by <strong>admin<\/strong>/);
+    assert.match(html, /<time datetime=/);
+    const shared = await fetch(url + "/image");
+    assert.equal(shared.headers.get("content-type"), "image/png");
+    assert.equal(
+      (await sharp(Buffer.from(await shared.arrayBuffer())).metadata()).width,
+      1280,
+    );
+    await click("Manage shared images");
+    const gallery = page.getByRole("dialog", { name: "Shared images" });
+    await gallery.getByRole("button", { name: "Copy link" }).waitFor();
+    page.once("dialog", (d) => d.accept());
+    await gallery.getByRole("button", { name: "Delete", exact: true }).click();
+    await gallery.getByText(/haven’t shared/).waitFor();
+    const deleted = await fetch(url);
+    assert.equal(deleted.status, 410);
+    assert.match(await deleted.text(), /This image has been deleted/);
+    assert.equal((await fetch(url + "/image")).status, 410);
+    await click("Back to render");
+    assert.equal(await render.getByLabel("Resolution").inputValue(), "1280");
   } else await render.getByText(/WebGL 2 unavailable/).waitFor();
   await page.keyboard.press("Escape");
   await render.waitFor({ state: "hidden" });

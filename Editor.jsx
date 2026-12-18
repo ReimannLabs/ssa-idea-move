@@ -30,6 +30,7 @@ import {
   seatTotals,
   chairKinds,
   dividable,
+  roundTable,
   displayKeys,
   fits,
   tv,
@@ -310,7 +311,7 @@ function Options({ item, patch, data }) {
 
           {tops.length > 1 ? (
             <label>
-              Desk surface
+              {roundTable(kind) ? "Student section" : "Desk surface"}
               <select value={slot} onChange={(e) => choose(+e.target.value)}>
                 {tops.map((_, i) => (
                   <option key={i} value={i}>
@@ -323,7 +324,7 @@ function Options({ item, patch, data }) {
                           (kind === "pair"
                             ? ["Left", "Right"]
                             : ["Back", "Front"])[i % 2]
-                        : kind === "blueRound"
+                        : roundTable(kind)
                           ? ["Front", "Left", "Back", "Right"][i]
                           : "Desk " + (i + 1)}
                   </option>
@@ -1143,6 +1144,7 @@ export function Editor({
         </button>
         {rendering && (
           <Render
+            canPublish={state.canPublish}
             data={data}
             plan={plan}
             active={active}
