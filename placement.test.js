@@ -273,3 +273,30 @@ test("ordinary desks snap along a window sill, TVs stay on solid wall", () => {
   assert.ok(Math.abs(snap("bench").z - 1.86) < 1e-6);
   assert.ok(Math.abs(snap("wall").x - 6) > 2);
 });
+
+import { wallRow } from "./placement.js";
+test("multi-selected desks line up flush on a wall and stay clear of doors", () => {
+  const desks = [
+    { kind: "computer", x: 9, z: 5 },
+    { kind: "desk", x: 2, z: 4 },
+  ];
+  const row = wallRow(desks, room);
+  assert.equal(row[0].x - row[1].x, 4.5);
+  assert.ok(Math.abs(row[0].z - 1.61) < 1e-6);
+  assert.equal(conflict(row), undefined);
+  assert.ok(row[0].x + 2.5 <= 10);
+  const right = wallRow(desks, room, null, {
+    index: 1,
+    point: { x: 24.95, z: 6 },
+  });
+  assert.equal(right[0].angle, 90);
+  assert.equal(right[0].z - right[1].z, 4.5);
+  assert.equal(conflict(right), undefined);
+  assert.equal(
+    wallRow(desks, {
+      segments: room.segments.slice(0, 1).map((s) => ({ ...s, l: 8 })),
+    }),
+    undefined,
+  );
+  assert.equal(wallRow([...desks, { kind: "seat" }], room), undefined);
+});

@@ -880,7 +880,6 @@ body:has(.plannerApp) {
   opacity: 0.48;
 }
 .inspector .prevent,
-.screenPicker,
 .screenLibrary header {
   display: flex;
   align-items: center;
@@ -889,19 +888,27 @@ body:has(.plannerApp) {
 .inspector .prevent input {
   width: auto;
 }
+.screenPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
 .screenPicker > button {
-  flex: 1;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .screenPicker > button img {
-  width: 32px;
+  width: 36px;
+  flex: none;
   height: 24px;
   object-fit: cover;
 }
 .screenPicker > select {
-  width: auto;
+  min-width: 0;
 }
 .plannerApp dialog.screenLibrary {
   width: min(550px, 92vw);

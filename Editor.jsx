@@ -22,7 +22,7 @@ import {
 } from "./furniture.js";
 import { Picture } from "./Studio.jsx";
 import { overlap, conflict } from "./collision.js";
-import { inRoom } from "./placement.js";
+import { inRoom, canLineUp, wallRow } from "./placement.js";
 import {
   capacity,
   role,
@@ -974,6 +974,16 @@ export function Editor({
     const step = state.grid || 1;
     insert(selectedItems, step, step, active && room);
   }
+  function alignDesks() {
+    const row = wallRow(selectedItems, data, active);
+    if (!row)
+      return state.block(
+        "No continuous wall is long enough for these desks in this room.",
+      );
+    const next = objects.slice();
+    selection.forEach((id, i) => (next[id] = row[i]));
+    change({ objects: next });
+  }
   function groupSeats(join) {
     const seatGroup = join ? crypto.randomUUID() : undefined;
     change({
@@ -1285,6 +1295,11 @@ export function Editor({
               {grouped ? (
                 <>
                   <strong>{selection.length} assets selected</strong>
+                  {canLineUp(selectedItems) && (
+                    <button onClick={alignDesks}>
+                      Line up along nearest wall
+                    </button>
+                  )}
                   <button
                     className="primary"
                     disabled={!canDuplicate}

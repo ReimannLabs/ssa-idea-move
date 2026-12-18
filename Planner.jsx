@@ -1,5 +1,6 @@
 import {
   translateSelection,
+  wallRow,
   placement,
   mounted,
   mountPoint,
@@ -391,13 +392,27 @@ export function usePlan(shared, data, active) {
         const snap = (n) => (free || !grid ? n : Math.round(n / grid) * grid);
         // A mounted anchor can move less than the pointer. Always measure from pointer-down.
         const origin = dragOrigin.current || live.current.objects;
-        if (selection.every((j) => origin[j]))
-          shift(
-            snap(point.x) - origin[i].x,
-            snap(point.z) - origin[i].z,
-            "drag" + i,
-            origin,
+        if (!selection.every((j) => origin[j])) return;
+        if (walls && !free) {
+          const row = wallRow(
+            selection.map((j) => origin[j]),
+            data,
+            active,
+            { point, index: selection.indexOf(i) },
           );
+          if (row) {
+            const objects = live.current.objects.slice();
+            selection.forEach((id, n) => (objects[id] = row[n]));
+            commit({ objects }, "drag" + i);
+            return;
+          }
+        }
+        shift(
+          snap(point.x) - origin[i].x,
+          snap(point.z) - origin[i].z,
+          "drag" + i,
+          origin,
+        );
 
         return;
       }

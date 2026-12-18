@@ -1,4 +1,4 @@
-import { dimensions } from "./furniture.js";
+import { dimensions, desktops } from "./furniture.js";
 
 export function inRoom({ x, z }, points) {
   let inside = false;
@@ -149,4 +149,82 @@ export function translateSelection(objects, indices, dx, dz, data) {
     const pos = { x: o.x + dx, z: o.z + dz };
     return { ...o, ...(mounted(o.kind) ? mountPoint(o, pos, data)?.pos : pos) };
   });
+}
+
+// Preserve object identity by returning the row in selection order, even when
+// the desks were selected in reverse order. Dragging anchors the grabbed desk.
+export function canLineUp(items) {
+  return (
+    items.length > 1 &&
+    items.every(
+      (o) =>
+        desktops(o).length &&
+        !mounted(o.kind) &&
+        !["round", "blueRound"].includes(o.kind),
+    )
+  );
+}
+export function wallRow(items, data, room, drag) {
+  if (!canLineUp(items)) return;
+  const desks = items.map((o, i) => {
+    const [, w, d] = dimensions(o);
+    return { o, i, w, d };
+  });
+  const width = desks.reduce((sum, p) => sum + p.w, 0);
+  let best,
+    score = Infinity;
+  for (const s of runs(data.segments)) {
+    if (
+      s.type !== "wall" ||
+      (room && room !== s.room) ||
+      s.l < width + trim * 2
+    )
+      continue;
+    const along = (p) => (p.x - s.x) * s.u + (p.z - s.z) * s.v;
+    const inward = (p) => (p.z - s.z) * s.u - (p.x - s.x) * s.v;
+    if (
+      !room &&
+      data.rooms &&
+      !data.rooms.some(
+        (r) => r[0] === s.room && inRoom(drag?.point || items[0], r[3]),
+      )
+    )
+      continue;
+    const sorted = [...desks].sort(
+      (a, b) => along(a.o) - along(b.o) || a.i - b.i,
+    );
+    let cursor = 0,
+      desired = 0;
+    for (const p of sorted) {
+      p.center = cursor + p.w / 2;
+      cursor += p.w;
+      if (drag) {
+        if (p.i === drag.index) desired = along(drag.point) - p.center;
+      } else desired += (along(p.o) - p.center) / items.length;
+    }
+    const start = clamp(desired, trim, s.l - trim - width);
+    const row = [];
+    let distance = 0;
+    for (const p of sorted) {
+      const t = start + p.center,
+        offset = trim + p.d / 2;
+      row[p.i] = {
+        ...p.o,
+        x: s.x + t * s.u - offset * s.v,
+        z: s.z + t * s.v + offset * s.u,
+        angle: (Math.atan2(s.v, s.u) * 180) / Math.PI,
+      };
+      if (!drag || drag.index === p.i) {
+        const point = drag?.point || p.o;
+        const gap = inward(point) - offset;
+        distance += Math.hypot(t - along(point), drag ? Math.max(0, gap) : gap);
+      }
+    }
+    if (drag && (distance > 1.25 || inward(drag.point) < 0)) continue;
+    if (distance < score) {
+      best = row;
+      score = distance;
+    }
+  }
+  return best;
 }
