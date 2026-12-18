@@ -1,6 +1,14 @@
 import { Render } from "./Render.jsx";
 import React, { useState, useEffect } from "react";
-import { categories, AssetIcon, Assets, assetName, size } from "./Assets.jsx";
+import { stock } from "./owned.js";
+import {
+  Stock,
+  categories,
+  AssetIcon,
+  Assets,
+  assetName,
+  size,
+} from "./Assets.jsx";
 import { SnapTools } from "./Planner.jsx";
 import {
   inventory,
@@ -38,6 +46,32 @@ function Options({ item, patch, data }) {
   const limit = Math.floor((width - used) * 20) / 40;
   return (
     <>
+      {kind === "adjustable" && (
+        <label>
+          Table height · {item.height ?? 36}″
+          <input
+            type="range"
+            min="24"
+            max="36"
+            value={item.height ?? 36}
+            onChange={(e) => patch({ height: +e.target.value }, "height")}
+          />
+        </label>
+      )}
+      {kind === "library" && (
+        <label>
+          Shelf offset · {item.shelfShift ?? 0}″
+          <input
+            type="range"
+            min="-5"
+            max="5"
+            value={item.shelfShift ?? 0}
+            onChange={(e) =>
+              patch({ shelfShift: +e.target.value }, "shelfShift")
+            }
+          />
+        </label>
+      )}
       {mounted(kind) && (
         <label>
           Mounted wall
@@ -240,7 +274,7 @@ function Options({ item, patch, data }) {
             <option value="" disabled>
               Add equipment…
             </option>
-            {["x1c", "laser"].map((k) => (
+            {["x1c", "laser", "toolTop"].map((k) => (
               <option
                 key={k}
                 value={k}
@@ -458,7 +492,14 @@ function Inventory({ objects }) {
             {rows.map((k) => (
               <div key={k} className="stockRow">
                 {catalog[k] ? <AssetIcon kind={k} /> : <Fa name="paperclip" />}
-                <span>{assetNameSafe(k)}</span>
+                <span>
+                  {assetNameSafe(k)}
+                  {stock[k] ? (
+                    <Stock kind={k} used={counts[k]} />
+                  ) : (
+                    <small>Purchased</small>
+                  )}
+                </span>
                 <b>{counts[k]}</b>
               </div>
             ))}
@@ -597,7 +638,7 @@ export function Editor({
       setPanel("");
       return;
     }
-    if (equipment) kind = "bench";
+    if (equipment) kind = equipment === "toolTop" ? "warehouse" : "bench";
     const [x, z] = room[2];
     let item = { kind, x, z, angle: 0, color: catalog[kind][3] };
     if (kind === "wall") item.diagonal = 63;
@@ -872,6 +913,7 @@ export function Editor({
               : "Adding to Room " + room[0]}
           </small>
           <Assets
+            objects={objects}
             add={add}
             disabled={busy === "Loading" || objects.length >= 300}
           />
@@ -978,6 +1020,10 @@ export function Editor({
               ) : o ? (
                 <>
                   <strong>{assetName(o.kind)}</strong>
+                  <Stock
+                    kind={o.kind}
+                    used={inventory(objects).counts[o.kind]}
+                  />
                   <small>{size(o.kind, dimensions(o)[1], o)}</small>
                   <Options
                     item={o}

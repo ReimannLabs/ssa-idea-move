@@ -5,7 +5,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // Finishes are selected per furniture batch. Keep accent colors and display images intact.
 function finishFor(o, color) {
-  if (color === "#deb881") return "wood";
+  if (
+    color === "#deb881" ||
+    (o.kind === "adjustable" && color === o.color) ||
+    (["warehouse", "warehousePeg"].includes(o.kind) && color === o.color)
+  )
+    return "wood";
   if (color === "#36444a") return "metal";
   if (color !== o.color) return;
   if (
@@ -27,6 +32,10 @@ function finishFor(o, color) {
       "sofa",
       "seat",
       "armchair",
+      "mesh",
+      "meshArms",
+      "grayMesh",
+      "visitor",
       "cube",
       "advisor",
       "pair",
@@ -557,6 +566,8 @@ export function mount(
           o.kind,
           o.color,
           o.width,
+          o.height,
+          o.shelfShift,
           o.gear,
           o.offset,
           o.diagonal,

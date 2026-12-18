@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { catalog, parts } from "./furniture.js";
+import { stock, specs } from "./owned.js";
+import { catalog, parts, inventory } from "./furniture.js";
 import { Fa } from "./Icons.jsx";
 const notes = {
   round: "Five-foot round table for group work.",
@@ -69,6 +70,14 @@ const boxes = Object.fromEntries(
   ]),
 );
 export function size(k, width, o) {
+  if (specs[k]) {
+    const [, w, d, h] = specs[k];
+    return (
+      [w, d, o?.height ?? h].join(" × ") +
+      " in" +
+      (k === "toolTop" ? " (estimated)" : "")
+    );
+  }
   if (o?.diagonal)
     return (
       [
@@ -182,8 +191,20 @@ export const AssetIcon = React.memo(function AssetIcon({ kind, spin = false }) {
   );
 });
 export const categories = {
-  "Desks & cubicles": ["desk", "station", "advisor", "pair", "island", "cube"],
+  "Desks & cubicles": [
+    "computer",
+    "desk",
+    "station",
+    "advisor",
+    "pair",
+    "island",
+    "cube",
+  ],
   "Tables & counters": [
+    "blueRound",
+    "adjustable",
+    "warehouse",
+    "warehousePeg",
     "round",
     "mobile",
     "low",
@@ -191,12 +212,44 @@ export const categories = {
     "counter",
     "bench",
   ],
-  Seating: ["seat", "blue", "armchair", "sofa"],
-  Storage: ["shelf", "drawers", "cupboard", "locker", "bins", "peg"],
-  "Displays & boards": ["wall", "rolling", "board"],
+  Seating: [
+    "mesh",
+    "meshArms",
+    "visitor",
+    "grayMesh",
+    "seat",
+    "blue",
+    "armchair",
+    "sofa",
+  ],
+  Storage: [
+    "lockable",
+    "toolBase",
+    "toolTop",
+    "library",
+    "shelf",
+    "drawers",
+    "cupboard",
+    "locker",
+    "bins",
+    "peg",
+  ],
+  "Displays & boards": ["podium", "wall", "rolling", "board"],
   "Maker equipment": ["x1c", "laser", "printer"],
 };
-export function Assets({ add, disabled }) {
+export function Stock({ kind, used = 0 }) {
+  const qty = stock[kind];
+  if (!qty) return null;
+  return (
+    <span className="stockQty" data-over={used > qty}>
+      Qty {qty} · {used > qty ? used - qty + " over" : qty - used + " left"}
+    </span>
+  );
+}
+export function Assets({ add, disabled, objects }) {
+  const [owned, zone] = useState(false);
+  const { counts } = inventory(objects);
+  const belongs = (k) => !!stock[k] === owned;
   const [category, filter] = useState("");
   const [tip, display] = useState(null),
     [query, search] = useState("");
@@ -231,15 +284,33 @@ export function Assets({ add, disabled }) {
     .filter(([name]) => !category || name === category)
     .map(([name, kinds]) => [
       name,
-      kinds.filter((k) =>
-        (name + " " + catalog[k][0] + " " + assetName(k))
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
+      kinds.filter(
+        (k) =>
+          belongs(k) &&
+          (name + " " + catalog[k][0] + " " + assetName(k))
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
       ),
     ])
     .filter(([, keys]) => keys.length);
   return (
     <>
+      <div className="assetSource" role="group" aria-label="Asset source">
+        {["Purchased", "Owned"].map((label, i) => (
+          <button
+            key={label}
+            aria-pressed={owned === !!i}
+            onClick={() => {
+              leave();
+              filter("");
+              search("");
+              zone(!!i);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="assetSearch">
         <Fa name="magnifying-glass" />
         <input
@@ -263,11 +334,17 @@ export function Assets({ add, disabled }) {
         }}
       >
         <option value="">All categories</option>
-        {Object.keys(categories).map((name) => (
-          <option key={name}>{name}</option>
-        ))}
+        {Object.keys(categories)
+          .filter((name) => categories[name].some(belongs))
+          .map((name) => (
+            <option key={name}>{name}</option>
+          ))}
       </select>
-      <div className="assetTiles" key={category + query} onScroll={leave}>
+      <div
+        className="assetTiles"
+        key={String(owned) + category + query}
+        onScroll={leave}
+      >
         {sections.map(([name, keys]) => (
           <React.Fragment key={name}>
             <b className="categoryHeading">
@@ -294,6 +371,7 @@ export function Assets({ add, disabled }) {
               >
                 <AssetIcon kind={k} />
                 <span>{assetName(k)}</span>
+                <Stock kind={k} used={counts[k]} />
               </button>
             ))}
           </React.Fragment>
@@ -308,7 +386,7 @@ export function Assets({ add, disabled }) {
         >
           <AssetIcon key={tip.kind} kind={tip.kind} spin />
           <strong>{catalog[tip.kind][0]}</strong>
-          <p>{notes[tip.kind]}</p>
+          <p>{notes[tip.kind] || specs[tip.kind]?.[5]}</p>
           <small>W × D × H · {size(tip.kind)}</small>
         </div>
       )}

@@ -1,5 +1,7 @@
+import { ownedCatalog, ownedParts, specs } from "./owned.js";
 // Labels, width and depth in feet, finish.
 export const catalog = {
+  ...ownedCatalog,
   round: ["Round table · 5 ft", 5, 5, "#d5af7a"],
   mobile: ["Grey rolling table", 6, 2.5, "#939ca1"],
   blue: ["Blue sofa", 55 / 12, 2.5, "#306298"],
@@ -31,6 +33,11 @@ export const catalog = {
 };
 export const spans = { bench: [3, 24], peg: [2, 16], counter: [2, 24] };
 export const surface = {
+  blueRound: 2.5,
+  computer: 29 / 12,
+  warehouse: 38 / 12,
+  warehousePeg: 38 / 12,
+  adjustable: 3,
   mobile: 29.5 / 12,
   round: 2.5,
   bench: 3.2,
@@ -38,7 +45,7 @@ export const surface = {
   desk: 2.65,
   counter: 3,
 };
-export const machine = (k) => k === "laser" || k === "x1c";
+export const machine = (k) => k === "laser" || k === "x1c" || k === "toolTop";
 export const extras = {
   macbook: "MacBook",
   ipad: "iPad",
@@ -75,7 +82,7 @@ export function desktops(o) {
       [-2.8, 2.5, 0.1, 1],
     ];
   if (k === "station") return [[0, 2.6, -1.1, 1]];
-  if (surface[k]) return [[0, surface[k], 0, 1]];
+  if (surface[k]) return [[0, o.height ? o.height / 12 : surface[k], 0, 1]];
   return [];
 }
 function validDetails(o) {
@@ -189,6 +196,21 @@ export function usedWidth(gear) {
   );
 }
 export function validOptions(o) {
+  if (
+    o.height !== undefined &&
+    (o.kind !== "adjustable" ||
+      !Number.isInteger(o.height) ||
+      o.height < 24 ||
+      o.height > 36)
+  )
+    return false;
+  if (
+    o.shelfShift !== undefined &&
+    (o.kind !== "library" ||
+      !Number.isInteger(o.shelfShift) ||
+      Math.abs(o.shelfShift) > 5)
+  )
+    return false;
   if (!validDetails(o)) return false;
   const range = spans[o.kind];
   if (
@@ -241,7 +263,8 @@ export function parts(o) {
           height,
         );
   }
-  if (paired(kind) && o.count > 1) {
+  if (Object.hasOwn(specs, kind)) ownedParts(o, pieces);
+  else if (paired(kind) && o.count > 1) {
     const pitch = catalog[kind][1];
     for (let j = 0; j < o.count; j++) {
       const shift = (j - (o.count - 1) / 2) * pitch;
@@ -469,7 +492,7 @@ export function parts(o) {
         pieces.push({
           ...p,
           x: p.x + left + width / 2,
-          y: p.y + surface[kind],
+          y: p.y + (o.height ? o.height / 12 : surface[kind]),
         });
       left += width + 0.15;
     }
@@ -490,7 +513,8 @@ export function inventory(objects) {
     count(o.kind, units);
     if (paired(o.kind)) stations += 2 * units;
     else if (o.kind === "cube") stations += 4;
-    else if (o.kind === "desk" || o.kind === "station") stations++;
+    else if (o.kind === "computer" || o.kind === "desk" || o.kind === "station")
+      stations++;
     for (const k of o.gear || []) count(k);
     for (const desk of o.desks || []) for (const k of desk) count(k);
   }

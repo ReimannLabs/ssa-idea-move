@@ -578,6 +578,15 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   // A large desk is within snapping range of every wall in the 10 ft fixture.
   // Isolate keyboard rotation from automatic wall orientation.
   await page.getByRole("checkbox", { name: "Snap to walls" }).uncheck();
+  await click("Owned");
+  assert.equal(await page.locator(".assetTiles button").count(), 15);
+  const rolling = page.getByRole("button", { name: "Add Grey rolling table" });
+  await rolling.getByText("Qty 35 · 35 left").waitFor();
+  await rolling.click();
+  await rolling.getByText("Qty 35 · 34 left").waitFor();
+  await click("Undo");
+  await rolling.getByText("Qty 35 · 35 left").waitFor();
+  await click("Purchased");
   const category = page.getByLabel("Asset category");
   await category.selectOption({ label: "Desks & cubicles" });
   assert.equal(await page.locator(".assetTiles button").count(), 6);
@@ -684,6 +693,9 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     { kind: "peg", width: 6, color: "#ffffff" },
     { kind: "counter", width: 8 },
     { kind: "wall", screen: tvUpload.id, diagonal: 80 },
+    { kind: "adjustable", height: 28 },
+    { kind: "library", shelfShift: -2 },
+    { kind: "warehousePeg", gear: ["toolTop"] },
     {
       kind: "island",
       count: 4,

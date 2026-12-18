@@ -174,3 +174,26 @@ test("inventory counts connected pairs, equipped surfaces and accessories", () =
     },
   );
 });
+
+test("owned stock and model dimensions match the school inventory", async () => {
+  const { stock, specs } = await import("./owned.js");
+  assert.equal(Object.keys(stock).length, 15);
+  assert.equal(
+    Object.values(stock).reduce((a, b) => a + b, 0),
+    156,
+  );
+  for (const [kind, [, w, d, h]] of Object.entries(specs)) {
+    const item = { kind, color: catalog[kind][3] };
+    assert.deepEqual(dimensions(item).slice(1), [w / 12, d / 12]);
+    const top = Math.max(...parts(item).map((p) => p.y + p.h)) * 12;
+    assert.ok(Math.abs(top - h) < 0.02, kind);
+    assert.equal(validOptions(item), kind !== "toolTop");
+  }
+  const bench = { kind: "warehouse", gear: ["toolTop"] };
+  assert.ok(validOptions(bench));
+  assert.equal(inventory([bench, bench]).counts.toolTop, 2);
+  assert.equal(inventory([{ kind: "computer" }]).stations, 1);
+  assert.equal(validOptions({ kind: "adjustable", height: 37 }), false);
+  assert.equal(validOptions({ kind: "desk", height: 30 }), false);
+  assert.equal(validOptions({ kind: "library", shelfShift: 6 }), false);
+});

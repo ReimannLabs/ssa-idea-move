@@ -832,3 +832,44 @@ body:has(.plannerApp) {
     grid-template-columns: 1fr;
   }
 }
+.assetSource {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  background: #f0f4f2;
+  border-radius: 9px;
+  margin: 10px 12px 0;
+}
+.plannerApp .assetSource button {
+  min-height: 30px;
+  background: transparent;
+  border: 0;
+  padding: 5px;
+  color: #435d52;
+}
+.plannerApp .assetSource button[aria-pressed="true"] {
+  background: white;
+  color: #00593d;
+  box-shadow: 0 1px 4px #163b2c22;
+  font-weight: 650;
+}
+.plannerApp .stockQty {
+  display: block;
+  color: #006345;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.plannerApp .stockQty[data-over="true"] {
+  color: #a63513;
+  font-weight: 700;
+}
+.assetTiles button:has(.stockQty) {
+  justify-content: flex-start;
+}
+.assetTiles .stockQty {
+  margin-top: auto;
+}

@@ -122,3 +122,9 @@ The satin metal grain and staggered mortar joints are generated patterns. The ot
 - [Denim Fabric 05](https://polyhaven.com/a/denim_fabric_05) by colormass and Rico Cilliers
 - [Concrete Block Wall](https://polyhaven.com/a/concrete_block_wall) by Charlotte Baglioni and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel
 - [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles) by Amal Kumar, [Dirty Carpet](https://polyhaven.com/a/dirty_carpet) by Rohit Seervi and [Laminate Floor 02](https://polyhaven.com/a/laminate_floor_02) by Charlotte Baglioni and Dario Barresi
+
+## Floorplan inventory
+
+**Assets → Owned** lists the school inventory. **Purchased** holds the other catalog items. Quantities are calculated independently for the current layout across all rooms, including equipment on work surfaces. Existing grey rolling tables count toward the 35 owned. Exceeding stock shows an overage and still allows placement. **Asset tracker** shows placed counts.
+
+The countertop drawer chest has estimated dimensions of 26.5 × 12 × 14 inches. Select a supporting surface before adding it or the planner will include a warehouse workbench. Table adjustment starts at an assumed 24 inches and tops out at the specified 36 inches. The two interior shelf heights move together by up to five inches in either direction.
