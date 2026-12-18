@@ -1,5 +1,36 @@
 import { dimensions } from "./furniture.js";
 
+export function inRoom({ x, z }, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [a, b] = points[i],
+      [c, d] = points[j];
+    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a)
+      inside = !inside;
+  }
+  return inside;
+}
+
+// Ordinary furniture follows continuous sill and wall runs. Mounts need solid wall.
+function runs(segments) {
+  const out = [];
+  for (const s of segments) {
+    if (s.type !== "wall" && !(s.type === "glass" && s.edge !== undefined)) {
+      out.push(s);
+      continue;
+    }
+    const prev = out.at(-1);
+    if (
+      s.edge !== undefined &&
+      prev?.type === "wall" &&
+      s.room === prev.room &&
+      prev.edge === s.edge
+    )
+      prev.l += s.l;
+    else out.push({ ...s, type: "wall" });
+  }
+  return out;
+}
 // Feet from the wall centerline to the outside of its baseboard.
 const trim = 0.36;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -23,7 +54,7 @@ export function placement(item, point, data, { grid, walls }, free = false) {
   const [, width, depth] = dimensions(item);
   let distance = 1.25,
     best;
-  for (const s of data.segments) {
+  for (const s of runs(data.segments)) {
     if (s.type !== "wall" || s.l < width) continue;
     const dx = x - s.x,
       dz = z - s.z;
@@ -67,8 +98,8 @@ export function mountPoint(item, point, data, grid = 0, room) {
     const t = (point.x - s.x) * s.u + (point.z - s.z) * s.v;
     const along = clamp(
       grid ? Math.round(t / grid) * grid : t,
-      edge,
-      s.l - edge,
+      s.startCorner === false ? width / 2 : edge,
+      s.l - (s.endCorner === false ? width / 2 : edge),
     );
     const off = trim + depth / 2;
     const x = s.x + s.u * along - s.v * off,
@@ -86,7 +117,12 @@ export function mountPoint(item, point, data, grid = 0, room) {
 export function fitCounter(o, data) {
   const s = mountPoint(o, o, data)?.segment;
   if (!s) return;
-  const width = Math.max(2, s.l - 2 * trim);
+  const width = Math.max(
+    2,
+    s.l -
+      (s.startCorner === false ? 0 : trim) -
+      (s.endCorner === false ? 0 : trim),
+  );
   const next = { ...o, width };
   return {
     width,

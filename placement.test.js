@@ -197,3 +197,79 @@ test("owned stock and model dimensions match the school inventory", async () => 
   assert.equal(validOptions({ kind: "desk", height: 30 }), false);
   assert.equal(validOptions({ kind: "library", shelfShift: 6 }), false);
 });
+
+import { conflict, overlap } from "./collision.js";
+import { fits, displayKeys, seatTotals, capacity } from "./furniture.js";
+test("solid worktops block overlaps but allow tucked chairs and flush edges", () => {
+  const desk = { kind: "desk", x: 0, z: 0, angle: 0 };
+  const chair = { kind: "seat", x: 0, z: 1, angle: 180 };
+  assert.equal(overlap(desk, chair), false);
+  assert.equal(overlap(desk, { ...chair, z: 0 }), true);
+  assert.equal(overlap(desk, { ...desk, x: 4 }), false);
+  assert.deepEqual(
+    conflict([desk, { ...desk, x: 3.8, kind: "adjustable" }]),
+    [0, 1],
+  );
+  assert.equal(overlap(desk, { ...desk, x: 3, angle: 45 }), true);
+  assert.equal(
+    overlap(desk, { ...desk, x: 4, z: 3.5, kind: "blueRound" }),
+    false,
+  );
+});
+test("seating, independent screens, accessories and stock", () => {
+  const o = {
+    kind: "computer",
+    desks: [["mini", "mini"]],
+    seats: ["mesh", "mesh"],
+  };
+  assert.ok(validOptions(o));
+  assert.equal(capacity(o), 2);
+  assert.equal(fits(o, 0, ["mini", "mini", "book"]), false);
+  assert.equal(validOptions({ ...o, kind: "desk" }), false);
+  assert.equal(validOptions({ ...o, seats: [...o.seats, "seat"] }), false);
+  assert.deepEqual(
+    parts(o)
+      .filter((p) => p.face)
+      .map((p) => p.face),
+    ["0-mini-0", "0-mini-1"],
+  );
+  const round = {
+    kind: "blueRound",
+    desks: Array(4).fill(["book", "macbook"]),
+    seats: Array(4).fill("seat"),
+    partitions: true,
+  };
+  assert.ok(validOptions(round));
+  assert.equal(displayKeys(round).length, 4);
+  assert.equal(inventory([o, round]).counts.mesh, 2);
+  const grouped = { ...o, role: "advisor", seatGroup: "desk" };
+  assert.deepEqual(seatTotals([grouped, grouped, round, o]), {
+    student: 6,
+    advisor: 1,
+    flex: 0,
+  });
+});
+test("ordinary desks snap along a window sill, TVs stay on solid wall", () => {
+  const data = {
+    ...room,
+    segments: ["wall", "glass", "wall"].map((type, i) => ({
+      type,
+      x: 4 * i,
+      z: 0,
+      l: 4,
+      u: 1,
+      v: 0,
+      edge: 0,
+      room: "A",
+      startCorner: i === 0,
+      endCorner: i === 2,
+    })),
+  };
+  const snap = (kind) =>
+    placement({ kind, diagonal: 36 }, { x: 6, z: 1 }, data, {
+      walls: true,
+      grid: 0,
+    });
+  assert.ok(Math.abs(snap("bench").z - 1.86) < 1e-6);
+  assert.ok(Math.abs(snap("wall").x - 6) > 2);
+});

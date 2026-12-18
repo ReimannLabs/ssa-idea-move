@@ -1,4 +1,4 @@
-import { parts, screens } from "./furniture.js";
+import { parts, screens, tv } from "./furniture.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -278,7 +278,11 @@ export function mount(
     const oak = 0xbd8050,
       frame = 0x355c55;
     if (type === "wall") {
-      box(0xf9f6e8, 0, 8.9, 0.65, l + 0.63);
+      const start = data.segments[index].startCorner === false ? 0 : 0.325,
+        end = data.segments[index].endCorner === false ? 0 : 0.325;
+      const span = l + start + end,
+        mid = (l + end - start) / 2;
+      box(0xf9f6e8, 0, 8.9, 0.65, span, mid);
       const finish = mesh(
         new T.BoxGeometry(l, 8.4, 0.035)
           .rotateY(-Math.atan2(v, u))
@@ -292,10 +296,10 @@ export function mount(
       surface(finish, "wall");
       if (capture) walls.push({ finish, u, v });
       paint.push({ finish, room, key, color: 0xf9f6e8 });
-      box(frame, 8.9, 0.15, 0.69, l + 0.65);
+      box(frame, 8.9, 0.15, 0.69, span, mid);
       // Keep each room's top edge visible where two wall cores coincide.
       box(frame, 9.05, 0.008, 0.345, l, l / 2, 0.1725);
-      box(0x51746b, 0, 0.48, 0.72, l + 0.66);
+      box(0x51746b, 0, 0.48, 0.72, span, mid);
     } else {
       for (const d of [0.08, l - 0.08]) box(frame, 0, 9, 0.66, 0.16, d);
       if (type === "door") {
@@ -572,6 +576,9 @@ export function mount(
           o.offset,
           o.diagonal,
           o.screen,
+          o.displays,
+          o.seats,
+          o.partitions,
           o.desks,
           o.count,
         ]);
@@ -581,11 +588,33 @@ export function mount(
           group.name = key;
           scene.add(group);
           furniture[i] = group;
-          if (o.screen) {
-            const { w, h, y } = screens(o);
+          const pieces = parts(o);
+          const faces = tv(o.kind)
+            ? [{ ...screens(o), x: 0, z: 0.182, key: "tv", yaw: 0 }]
+            : [];
+          for (const p of pieces)
+            if (p.face) {
+              const yaw = (p.facing * Math.PI) / 180;
+              faces.push({
+                x: p.x - Math.sin(yaw) * 0.014,
+                z: p.z + Math.cos(yaw) * 0.014,
+                y: p.y + p.h / 2,
+                w: p.facing % 180 ? p.b : p.a,
+                h: p.h,
+                key: p.face,
+                yaw,
+              });
+            }
+          for (const { w, h, x, y, z, key, yaw } of faces) {
+            const { image, mode } = o.displays?.[key] || {
+              image: o.screen,
+              mode: "fit",
+            };
+            if (!image) continue;
             const mat = new T.MeshBasicMaterial({ color: 0xffffff });
             const screen = new T.Mesh(new T.PlaneGeometry(w, h), mat);
-            screen.position.set(0, y, 0.182);
+            screen.rotation.y = -yaw;
+            screen.position.set(x, y, z);
             screen.userData.index = i;
             screen.visible = false;
             group.add(screen);
@@ -594,17 +623,28 @@ export function mount(
               pending.push(new Promise((resolve) => (loaded = resolve)));
             const texture = new T.TextureLoader().load(
               (editor || internal ? "/api/admin/media/" : "/api/media/") +
-                o.screen,
+                image,
               () => {
                 loaded?.(true);
                 if (!group.parent || closed) return;
                 texture.colorSpace = T.SRGBColorSpace;
                 const ratio = texture.image.width / texture.image.height;
-                screen.scale.set(
-                  Math.min(1, (ratio * h) / w),
-                  Math.min(1, w / h / ratio),
-                  1,
-                );
+                if (mode === "fill") {
+                  texture.repeat.set(
+                    Math.min(1, w / h / ratio),
+                    Math.min(1, (h * ratio) / w),
+                  );
+                  texture.offset.set(
+                    (1 - texture.repeat.x) / 2,
+                    (1 - texture.repeat.y) / 2,
+                  );
+                }
+                if (mode === "fit")
+                  screen.scale.set(
+                    Math.min(1, (ratio * h) / w),
+                    Math.min(1, w / h / ratio),
+                    1,
+                  );
                 screen.visible = true;
                 if (!capture) draw();
               },
@@ -614,12 +654,14 @@ export function mount(
             mat.map = texture;
           }
           const batches = new Map();
-          for (const { x, y, z, c, a, b, h, round } of parts(o)) {
+          for (const { x, y, z, c, a, b, h, round, yaw = 0 } of pieces) {
             const g = (
               round
                 ? new T.CylinderGeometry(a / 2, a / 2, h, 48)
                 : new T.BoxGeometry(a, h, b)
-            ).translate(x, y + h / 2, z);
+            )
+              .rotateY((-yaw * Math.PI) / 180)
+              .translate(x, y + h / 2, z);
             if (!batches.has(c)) batches.set(c, []);
             batches.get(c).push(g);
           }

@@ -533,6 +533,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v2 · Saved/).waitFor();
   await click("2D");
+  // These fixtures deliberately stack several large desks in a small room.
+  await page.getByLabel("Prevent overlaps").uncheck();
   const maps = new Set();
   page.on("request", (r) => {
     if (r.url().includes("/finishes/")) maps.add(r.url().split("/").pop());
@@ -622,6 +624,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.reload();
   await page.getByText(/v3 · Saved/).waitFor();
   await click("2D");
+  // These fixtures deliberately stack several large desks in a small room.
+  await page.getByLabel("Prevent overlaps").uncheck();
   assert.equal(await page.locator(".movable").count(), 2);
   await click("Versions");
   await page
@@ -636,7 +640,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.locator(".movable").nth(1).waitFor({ state: "attached" });
   await page.keyboard.press("Control+a");
   await page.getByText("2 assets selected").waitFor();
-  await page.keyboard.press("Control+d");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
   await page.locator(".movable").nth(3).waitFor({ state: "attached" });
   await click("Undo");
   assert.equal(await page.locator(".movable").count(), 2);
@@ -678,6 +683,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await page.request.post(base + "/api/admin/media", {
       headers: { "X-Move": "1" },
       multipart: {
+        display: "1",
         file: {
           name: "screen.jpg",
           mimeType: "image/jpeg",
@@ -687,12 +693,29 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     })
   ).json();
   assert.ok(tvUpload.id);
+  const gallery = async () =>
+    (await page.request.get(base + "/api/admin/screens")).json();
+  assert.ok((await gallery()).some((m) => m.id === tvUpload.id));
   const screenUrl = base + "/api/media/" + tvUpload.id;
   const workshop = [
     { kind: "bench", width: 9, gear: ["x1c", "laser"], offset: 1 },
     { kind: "peg", width: 6, color: "#ffffff" },
     { kind: "counter", width: 8 },
     { kind: "wall", screen: tvUpload.id, diagonal: 80 },
+    {
+      kind: "computer",
+      role: "advisor",
+      seatGroup: randomUUID(),
+      seats: ["mesh", "seat"],
+      desks: [["mini", "mini"]],
+      displays: { "0-mini-1": { image: tvUpload.id, mode: "fill" } },
+    },
+    {
+      kind: "blueRound",
+      partitions: true,
+      desks: [[], ["macbook", "book"]],
+      displays: { "1-macbook": { image: tvUpload.id, mode: "fit" } },
+    },
     { kind: "adjustable", height: 28 },
     { kind: "library", shelfShift: -2 },
     { kind: "warehousePeg", gear: ["toolTop"] },
@@ -712,6 +735,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await page.request.get(base + "/api/admin/designs/" + workshopSave.id)
   ).json();
   assert.deepEqual(restored.objects, workshop);
+  assert.ok((await gallery()).some((m) => m.id === tvUpload.id));
   const assets = await (
     await page.request.get(base + "/api/admin/site-files")
   ).json();

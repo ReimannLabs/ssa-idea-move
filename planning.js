@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
-import { catalog, validOptions } from "./furniture.js";
+import { catalog, screenIds, validOptions } from "./furniture.js";
 
 const day = () => new Date().toISOString().slice(0, 10);
 export function recordDeployment(db) {
@@ -308,7 +308,9 @@ export function designs(app, db, signed, authenticated) {
     )
       return res.sendStatus(400);
     const owns = db.prepare("SELECT 1 FROM media WHERE id=? AND owner=?");
-    if (objects.some((o) => o.screen && !owns.get(o.screen, req.user.id)))
+    if (
+      objects.some((o) => screenIds(o).some((id) => !owns.get(id, req.user.id)))
+    )
       return res.sendStatus(403);
     const last =
       file &&
@@ -347,11 +349,21 @@ export function designs(app, db, signed, authenticated) {
             screen,
             diagonal,
             count,
+            seats,
+            role,
+            seatGroup,
+            partitions,
+            displays,
             desks,
           }) => ({
             screen,
             diagonal,
             count,
+            seats,
+            role,
+            seatGroup,
+            partitions,
+            displays,
             desks,
             width,
             height,

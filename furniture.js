@@ -82,6 +82,13 @@ export function desktops(o) {
       [-2.8, 2.5, 0.1, 1],
     ];
   if (k === "station") return [[0, 2.6, -1.1, 1]];
+  if (k === "blueRound")
+    return [
+      [0, 2.5, 1.48, 1],
+      [-1.48, 2.5, 0, 1],
+      [0, 2.5, -1.48, 1],
+      [1.48, 2.5, 0, 1],
+    ];
   if (surface[k]) return [[0, o.height ? o.height / 12 : surface[k], 0, 1]];
   return [];
 }
@@ -117,7 +124,9 @@ function validDetails(o) {
         (list) =>
           Array.isArray(list) &&
           list.length <= 5 &&
-          new Set(list).size === list.length &&
+          new Set(list.filter((v) => v !== "mini")).size ===
+            list.filter((v) => v !== "mini").length &&
+          list.filter((v) => v === "mini").length <= 2 &&
           list.every(
             (k) =>
               typeof k === "string" &&
@@ -129,31 +138,225 @@ function validDetails(o) {
     return false;
   return true;
 }
-function furnishDesks(o, box) {
+export const chairKinds = ["seat", "mesh", "meshArms", "grayMesh", "visitor"];
+export const dividable = (k) =>
+  ["blueRound", "mobile", "adjustable"].includes(k);
+export function capacity(o) {
+  if (o.kind === "advisor") return 1;
+  if (["round", "blueRound"].includes(o.kind)) return 4;
+  if (!surface[o.kind]) return 0;
+  const sides = ["mobile", "meeting", "adjustable"].includes(o.kind) ? 2 : 1;
+  return Math.min(12, Math.floor(dimensions(o)[1] / 2) * sides);
+}
+export function role(o) {
+  return o.role || (o.kind === "advisor" ? "advisor" : "student");
+}
+export function seatCount(o) {
+  if (paired(o.kind)) return 2 * (o.count || 1);
+  if (o.kind === "cube") return 4;
+  if (o.kind === "station") return 1;
+  return (
+    o.seats?.length ??
+    (["desk", "computer", "advisor"].includes(o.kind) ? 1 : 0)
+  );
+}
+export function seatTotals(objects) {
+  const totals = { student: 0, advisor: 0, flex: 0 },
+    seen = new Set();
+  for (const o of objects) {
+    if (!desktops(o).length) continue;
+    if (o.seatGroup) {
+      if (seen.has(o.seatGroup)) continue;
+      seen.add(o.seatGroup);
+      totals[role(o)]++;
+    } else totals[role(o)] += seatCount(o);
+  }
+  return totals;
+}
+function seating(o, pieces, box) {
+  const [_, w, d] = dimensions(o),
+    round = ["round", "blueRound"].includes(o.kind);
+  const two = ["mobile", "adjustable", "meeting"].includes(o.kind);
+  const perSide = two ? capacity(o) / 2 : capacity(o);
+  const height = o.height ? o.height / 12 : surface[o.kind];
+  const n = o.seats?.length || 0;
+  const columns = Math.min(
+    perSide,
+    Math.max(2, n, o.desks?.[0]?.filter((k) => k === "mini").length || 0),
+  );
+  if (o.partitions) {
+    if (round) {
+      for (const yaw of [45, -45])
+        pieces.push({
+          x: 0,
+          z: 0,
+          y: height,
+          a: 4.9,
+          b: 0.065,
+          h: 1.3,
+          c: "#5d7372",
+          yaw,
+        });
+    } else {
+      for (let i = 1; i < columns; i++)
+        box("#5d7372", w * (i / columns - 0.5), height, 0, 0.07, d - 0.1, 1.3);
+      if (n > perSide) box("#5d7372", 0, height, 0, w - 0.1, 0.07, 1.3);
+    }
+  }
+  o.seats?.forEach((kind, i) => {
+    const side = i >= perSide ? -1 : 1;
+    const count = o.partitions
+      ? columns
+      : Math.min(perSide, n - (side < 0 ? perSide : 0));
+    const theta = round ? (Math.PI * i) / 2 : side < 0 ? Math.PI : 0;
+    const cs = Math.cos(theta),
+      sn = Math.sin(theta);
+    const x = round
+      ? -sn * 2.88
+      : o.kind === "advisor"
+        ? 0
+        : w * (((i % perSide) + 0.5) / count - 0.5);
+    const z = round
+      ? cs * 2.88
+      : o.kind === "advisor"
+        ? -1
+        : side * (d / 2 + 0.44);
+    for (const part of parts({ kind, color: catalog[kind][3] })) {
+      pieces.push({
+        ...part,
+        x: x - cs * part.x + sn * part.z,
+        z: z - sn * part.x - cs * part.z,
+        a: Math.abs(sn) > 0.5 ? part.b : part.a,
+        b: Math.abs(sn) > 0.5 ? part.a : part.b,
+      });
+    }
+  });
+}
+const widths = {
+  mini: 2.25,
+  book: 0.73,
+  macbook: 1.18,
+  ipad: 0.68,
+  divider: 0,
+};
+export function fits(o, slot, devices) {
+  const k = o.kind;
+  if (
+    k === "blueRound" &&
+    devices.some((v) => !["macbook", "book"].includes(v))
+  )
+    return false;
+  const width =
+    k === "blueRound"
+      ? 2
+      : paired(k) || k === "station" || k === "cube"
+        ? 4.5
+        : k === "advisor"
+          ? slot === 2
+            ? 3.6
+            : 7
+          : k === "round"
+            ? 3.8
+            : dimensions(o)[1];
+  const room = devices.reduce((sum, d) => sum + widths[d], 0);
+  if (o.gear?.length && room > 0) return false;
+  if (o.partitions && k !== "blueRound") {
+    const columns = Math.min(
+      capacity(o) / 2,
+      Math.max(2, o.seats?.length || 0),
+    );
+    return (
+      devices.filter((v) => v !== "divider").length <= columns &&
+      devices.every((v) => widths[v] <= width / columns - 0.07)
+    );
+  }
+  return room <= width + 0.00001;
+}
+export function displayKeys(o) {
+  const keys = tv(o.kind) ? ["tv"] : [];
+  o.desks?.forEach((items, i) => {
+    let n = 0;
+    for (const k of items) {
+      if (k === "mini") keys.push(i + "-mini-" + n++);
+      if (k === "macbook") keys.push(i + "-macbook");
+    }
+  });
+  return keys;
+}
+export function screenIds(o) {
+  return [
+    o.screen,
+    ...Object.values(o.displays || {}).map((d) => d.image),
+  ].filter(Boolean);
+}
+function furnishDesks(o, pieces) {
   const tops = desktops(o);
   o.desks?.forEach((devices, i) => {
     const [x, y, z, s] = tops[i];
-    const put = (c, u, h, v, a, b, t) => {
-      if (o.kind === "advisor" && i === 2)
-        return box(c, x + v, y + h, z - u, b, a, t);
-      const scale = Math.min(1, dimensions(o)[1] / 3.1);
-      box(c, x + s * u * scale, y + h, z + s * v, a * scale, b, t);
-    };
+    const yaw =
+      o.kind === "blueRound"
+        ? i * 90
+        : o.kind === "advisor" && i === 2
+          ? -90
+          : s < 0
+            ? 180
+            : 0;
+    const cs = Math.round(Math.cos((yaw * Math.PI) / 180)),
+      sn = Math.round(Math.sin((yaw * Math.PI) / 180));
+    const put = (c, u, h, v, a, b, t, face) =>
+      pieces.push({
+        c,
+        x: x + cs * u - sn * v,
+        y: y + h,
+        z: z + sn * u + cs * v,
+        a: sn ? b : a,
+        b: sn ? a : b,
+        h: t,
+        face,
+        facing: yaw,
+      });
+    let left = -devices.reduce((sum, k) => sum + widths[k], 0) / 2,
+      mini = 0,
+      index = 0;
     for (const k of devices) {
+      let p = left + widths[k] / 2;
+      left += widths[k];
+      if (o.partitions && o.kind !== "blueRound") {
+        const cols = Math.min(
+          capacity(o) / 2,
+          Math.max(2, o.seats?.length || 0),
+        );
+        p = dimensions(o)[1] * ((index++ + 0.5) / cols - 0.5);
+      }
       if (k === "macbook") {
-        put("#b6bfc4", -0.9, 0, 0, 1.12, 0.76, 0.05);
-        put("#26343f", -0.9, 0.05, -0.36, 1.12, 0.05, 0.72);
-        put("#699cbf", -0.9, 0.09, -0.328, 1.04, 0.02, 0.63);
-        put("#5a636a", -0.9, 0.05, -0.08, 0.94, 0.39, 0.012);
+        put("#b6bfc4", p, 0, 0, 1.12, 0.76, 0.05);
+        put("#26343f", p, 0.05, -0.36, 1.12, 0.05, 0.72);
+        put("#699cbf", p, 0.09, -0.328, 1.04, 0.02, 0.63, i + "-macbook");
+        put("#5a636a", p, 0.05, -0.08, 0.94, 0.39, 0.012);
       } else if (k === "ipad") {
-        put("#26343f", 0.18, 0, 0.15, 0.61, 0.85, 0.04);
-        put("#86bdd1", 0.18, 0.04, 0.15, 0.54, 0.78, 0.012);
+        put("#26343f", p, 0, 0.15, 0.61, 0.85, 0.04);
+        put("#86bdd1", p, 0.04, 0.15, 0.54, 0.78, 0.012);
       } else if (k === "mini") {
-        put("#b1bcc2", 1.15, 0, -0.54, 0.5, 0.5, 0.17);
-        put("#364348", 1.15, 0.04, -0.28, 0.29, 0.025, 0.045);
+        const mw = (27 * 16) / Math.hypot(16, 9) / 12,
+          mh = (mw * 9) / 16;
+        put("#b1bcc2", p - 0.68, 0, -0.48, 0.5, 0.5, 0.17);
+        put("#364348", p - 0.68, 0.04, -0.22, 0.29, 0.025, 0.045);
+        put("#a2aaac", p, 0, -0.45, 0.64, 0.47, 0.05);
+        put("#838c90", p, 0.04, -0.53, 0.2, 0.12, 0.72);
+        put("#20282f", p, 0.37, -0.43, mw + 0.07, 0.11, mh + 0.07);
+        put("#557f99", p, 0.405, -0.37, mw, 0.02, mh, i + "-mini-" + mini++);
+        put("#b9c3c9", p - 0.19, 0, 0.4, 1.48, 0.47, 0.045);
+        for (let r = 0; r < 5; r++)
+          for (const [dx, w] of [
+            [-0.4, 0.93],
+            [0.18, 0.17],
+            [0.43, 0.25],
+          ])
+            put("#f6f7f8", p + dx, 0.045, 0.23 + r * 0.08, w, 0.06, 0.013);
+        put("#f1f3f4", p + 0.82, 0, 0.4, 0.2, 0.36, 0.105);
       } else if (k === "book") {
-        put("#b77539", 1.15, 0, 0.32, 0.68, 0.92, 0.09);
-        put("#fffbee", 1.19, 0.09, 0.32, 0.59, 0.87, 0.01);
+        put("#b77539", p, 0, 0, 0.68, 0.92, 0.09);
+        put("#fffbee", p, 0.09, 0, 0.59, 0.87, 0.01);
       } else {
         const side = o.kind === "pair",
           u = side ? (i % 2 ? -2.35 : 2.35) : 0;
@@ -181,7 +384,6 @@ function furnishDesks(o, box) {
     }
   });
 }
-
 export function dimensions(o) {
   const [label, w, d] = catalog[o.kind];
   if (paired(o.kind)) return [label, w * (o.count || 1), d];
@@ -212,6 +414,55 @@ export function validOptions(o) {
   )
     return false;
   if (!validDetails(o)) return false;
+  if (
+    o.seats !== undefined &&
+    (!Array.isArray(o.seats) ||
+      !capacity(o) ||
+      o.seats.length > capacity(o) ||
+      !o.seats.every((k) => chairKinds.includes(k)))
+  )
+    return false;
+  if (
+    o.role !== undefined &&
+    (!desktops(o).length || !["advisor", "student", "flex"].includes(o.role))
+  )
+    return false;
+  if (
+    o.seatGroup !== undefined &&
+    (!desktops(o).length ||
+      typeof o.seatGroup !== "string" ||
+      !/^[a-f0-9-]{36}$/.test(o.seatGroup))
+  )
+    return false;
+  if (
+    o.partitions !== undefined &&
+    (!dividable(o.kind) || typeof o.partitions !== "boolean")
+  )
+    return false;
+  if (
+    o.desks?.some(
+      (items, i) =>
+        (items.filter((v) => v === "mini").length > 1 || o.partitions) &&
+        !fits(o, i, items),
+    )
+  )
+    return false;
+  if (
+    o.displays !== undefined &&
+    (!o.displays ||
+      typeof o.displays !== "object" ||
+      Array.isArray(o.displays) ||
+      !Object.entries(o.displays).every(
+        ([key, v]) =>
+          displayKeys(o).includes(key) &&
+          v &&
+          typeof v.image === "string" &&
+          /^[a-f0-9-]{36}$/.test(v.image) &&
+          ["fit", "fill", "stretch"].includes(v.mode) &&
+          Object.keys(v).length === 2,
+      ))
+  )
+    return false;
   const range = spans[o.kind];
   if (
     o.width !== undefined &&
@@ -483,7 +734,8 @@ export function parts(o) {
       box(color, 0, h + 2.5, 0, 2, 2, 0.12);
     }
   }
-  furnishDesks(o, box);
+  seating(o, pieces, box);
+  furnishDesks(o, pieces);
   if (o.gear?.length) {
     let left = (o.offset || 0) - usedWidth(o.gear) / 2;
     for (const k of o.gear) {
@@ -502,8 +754,7 @@ export function parts(o) {
 
 export function inventory(objects) {
   const counts = {};
-  let total = 0,
-    stations = 0;
+  let total = 0;
   function count(k, n = 1) {
     counts[k] = (counts[k] || 0) + n;
     total += n;
@@ -511,12 +762,9 @@ export function inventory(objects) {
   for (const o of objects) {
     const units = paired(o.kind) ? o.count || 1 : 1;
     count(o.kind, units);
-    if (paired(o.kind)) stations += 2 * units;
-    else if (o.kind === "cube") stations += 4;
-    else if (o.kind === "computer" || o.kind === "desk" || o.kind === "station")
-      stations++;
+    for (const seat of o.seats || []) count(seat);
     for (const k of o.gear || []) count(k);
     for (const desk of o.desks || []) for (const k of desk) count(k);
   }
-  return { counts, total, stations };
+  return { counts, total, stations: seatTotals(objects).student };
 }

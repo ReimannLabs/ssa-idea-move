@@ -22,6 +22,9 @@ function layout(data) {
             z: z + v * from,
             u,
             v,
+            edge,
+            startCorner: from === 0,
+            endCorner: to === length,
             l: to - from,
             room: id,
             key: type === "wall" ? id + "-" + ++n : id,
@@ -124,31 +127,36 @@ function Plan({ data, active, select, state, readOnly }) {
           ))}
         </g>
       )}
-      {data.segments.map(({ x, z, u, v, l, type, key, room }, i) => (
-        <g
-          key={i}
-          transform={`translate(${x} ${z}) rotate(${(Math.atan2(v, u) * 180) / Math.PI})`}
-          stroke={
-            state.plan.colors[key] || state.plan.colors[room] || "#213d37"
-          }
-          fill="none"
-        >
-          {type === "wall" ? (
-            <path strokeWidth=".66" strokeLinecap="square" d={"M0 0H" + l} />
-          ) : type === "door" ? (
-            <>
-              <path strokeWidth=".24" d={"M0 0V-" + l} />
-              <path strokeWidth=".1" d={`M0 ${-l}A${l} ${l} 0 0 1 ${l} 0`} />
-            </>
-          ) : (
-            <path
-              stroke={state.plan.colors[room] || "#298799"}
-              strokeWidth=".18"
-              d={`M0 -.28H${l}M0 .28H${l}`}
-            />
-          )}
-        </g>
-      ))}
+      {data.segments.map(
+        ({ x, z, u, v, l, type, key, room, startCorner, endCorner }, i) => (
+          <g
+            key={i}
+            transform={`translate(${x} ${z}) rotate(${(Math.atan2(v, u) * 180) / Math.PI})`}
+            stroke={
+              state.plan.colors[key] || state.plan.colors[room] || "#213d37"
+            }
+            fill="none"
+          >
+            {type === "wall" ? (
+              <path
+                strokeWidth=".66"
+                d={`M${startCorner ? -0.33 : 0} 0H${l + (endCorner ? 0.33 : 0)}`}
+              />
+            ) : type === "door" ? (
+              <>
+                <path strokeWidth=".24" d={"M0 0V-" + l} />
+                <path strokeWidth=".1" d={`M0 ${-l}A${l} ${l} 0 0 1 ${l} 0`} />
+              </>
+            ) : (
+              <path
+                stroke={state.plan.colors[room] || "#298799"}
+                strokeWidth=".18"
+                d={`M0 -.28H${l}V.28H0Z`}
+              />
+            )}
+          </g>
+        ),
+      )}
       {/* Draw the inward half last so a shared wall shows both room finishes. */}
       {data.segments.map(
         ({ x, z, u, v, l, type, key, room }, i) =>

@@ -242,7 +242,10 @@ export function Stock({ kind, used = 0 }) {
   if (!qty) return null;
   return (
     <span className="stockQty" data-over={used > qty}>
-      Qty {qty} · {used > qty ? used - qty + " over" : qty - used + " left"}
+      Qty {qty} ·{" "}
+      {used > qty
+        ? "Additional needed · " + (used - qty)
+        : qty - used + " left"}
     </span>
   );
 }

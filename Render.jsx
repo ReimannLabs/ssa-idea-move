@@ -1,17 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Fa } from "./Icons.jsx";
 
-function inRoom({ x, z }, points) {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [a, b] = points[i],
-      [c, d] = points[j];
-    if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a)
-      inside = !inside;
-  }
-  return inside;
-}
-
+import { inRoom } from "./placement.js";
 const angles = {
   "Front left": [315, 42],
   "Front right": [45, 42],

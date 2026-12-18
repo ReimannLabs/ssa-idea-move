@@ -5,6 +5,7 @@ import {
   mountPoint,
 } from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
+import { conflict } from "./collision.js";
 import { dimensions, parts } from "./furniture.js";
 const base = "/api/admin/designs";
 async function request(path = base, body) {
@@ -143,7 +144,36 @@ export function usePlan(shared, data, active) {
       gone = true;
     };
   }, []);
+  const [prevent, setPrevent] = useState(true),
+    [blocked, block] = useState("");
+  useEffect(() => {
+    if (blocked) {
+      const t = setTimeout(() => block(""), 2800);
+      return () => clearTimeout(t);
+    }
+  }, [blocked]);
+  const collision = React.useMemo(
+    () => (shared ? null : conflict(plan.objects)),
+    [plan.objects, shared],
+  );
   function commit(patch, group) {
+    if (
+      prevent &&
+      patch.objects &&
+      patch.objects.length >= live.current.objects.length
+    ) {
+      const hit = conflict(attach(patch).objects, live.current.objects);
+      if (hit) {
+        block(
+          "Overlap blocked · " +
+            hit
+              .map((i) => dimensions(patch.objects[i])[0] + " #" + (i + 1))
+              .join(" and "),
+        );
+        return false;
+      }
+    }
+    block("");
     const h = history.current;
     const now = performance.now();
     if (
@@ -160,6 +190,7 @@ export function usePlan(shared, data, active) {
     replace({ ...live.current, ...patch });
     mark(true);
     warn("");
+    return true;
   }
   function travel(back) {
     const h = history.current,
@@ -339,6 +370,11 @@ export function usePlan(shared, data, active) {
     publish,
     visibility,
     update,
+    prevent,
+    setPrevent,
+    blocked,
+    block,
+    collision,
     change: commit,
     travel,
     canUndo: !!history.current.past.length,
@@ -426,7 +462,7 @@ export function Symbols({ state, data, readOnly }) {
         <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="transparent" />
         {parts(o)
           .sort((a, b) => a.y - b.y)
-          .map(({ x, z, c, a, b, round }, k) =>
+          .map(({ x, z, c, a, b, round, yaw = 0 }, k) =>
             round ? (
               <circle
                 key={k}
@@ -440,6 +476,7 @@ export function Symbols({ state, data, readOnly }) {
             ) : (
               <rect
                 key={k}
+                transform={`rotate(${yaw} ${x} ${z})`}
                 x={x - a / 2}
                 y={z - b / 2}
                 width={a}
@@ -450,6 +487,18 @@ export function Symbols({ state, data, readOnly }) {
               />
             ),
           )}
+        {state.collision?.includes(i) && (
+          <rect
+            x={-w / 2}
+            y={-d / 2}
+            width={w}
+            height={d}
+            stroke="#ba321e"
+            strokeWidth=".12"
+            fill="#ff523522"
+            pointerEvents="none"
+          />
+        )}
         {(o.kind === "cube" || o.kind === "island") &&
           Array.from({ length: o.count || 1 }, (_, j) => (
             <circle

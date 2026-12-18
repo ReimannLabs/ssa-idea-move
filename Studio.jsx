@@ -116,7 +116,13 @@ export function Toasts() {
     </div>
   );
 }
-export function Picture({ title, value, onChange, square = false }) {
+export function Picture({
+  title,
+  value,
+  onChange,
+  square = false,
+  display = false,
+}) {
   const [photo, set] = useState(null),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
@@ -148,6 +154,7 @@ export function Picture({ title, value, onChange, square = false }) {
     warn("");
     try {
       const f = new FormData();
+      if (display) f.append("display", "1");
       f.append("file", file, file.name || "Crop.png");
       if (square) f.append("square", JSON.stringify(crop));
       onChange((await upload("admin/media", f)).id);

@@ -873,3 +873,71 @@ body:has(.plannerApp) {
 .assetTiles .stockQty {
   margin-top: auto;
 }
+.planNotice {
+  pointer-events: none;
+}
+.inspector .deskExtras label:has(input:disabled) {
+  opacity: 0.48;
+}
+.inspector .prevent,
+.screenPicker,
+.screenLibrary header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inspector .prevent input {
+  width: auto;
+}
+.screenPicker > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.screenPicker > button img {
+  width: 32px;
+  height: 24px;
+  object-fit: cover;
+}
+.screenPicker > select {
+  width: auto;
+}
+.plannerApp dialog.screenLibrary {
+  width: min(550px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 18px;
+  background: white;
+  color: #16372f;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.screenLibrary::backdrop {
+  background: #0b242a77;
+}
+.screenLibrary header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.screenLibrary > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.screenLibrary > div:last-child img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+}
+.screenLibrary button[aria-pressed="true"] {
+  outline: 2px solid #007956;
+}
+.seatSummary {
+  display: grid;
+  padding: 8px 10px;
+  background: #edf6f2;
+  border-radius: 8px;
+}

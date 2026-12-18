@@ -21,7 +21,22 @@ import {
   validOptions,
 } from "./furniture.js";
 import { Picture } from "./Studio.jsx";
-import { tv, paired, desktops, extras } from "./furniture.js";
+import { overlap, conflict } from "./collision.js";
+import { inRoom } from "./placement.js";
+import {
+  capacity,
+  role,
+  seatCount,
+  seatTotals,
+  chairKinds,
+  dividable,
+  displayKeys,
+  fits,
+  tv,
+  paired,
+  desktops,
+  extras,
+} from "./furniture.js";
 import {
   translateSelection,
   placement,
@@ -31,7 +46,87 @@ import {
 } from "./placement.js";
 import { Fa } from "./Icons.jsx";
 
+function Screen({ item, id, patch }) {
+  const dialog = React.useRef();
+  const [library, list] = useState([]);
+  const { image, mode = "fit" } = item.displays?.[id] || { image: item.screen };
+  const name =
+    id === "tv"
+      ? "TV"
+      : id.endsWith("macbook")
+        ? "MacBook"
+        : "Monitor " + (Number(id.at(-1)) + 1);
+  function save(image, modeNext = mode) {
+    const displays = { ...item.displays };
+    if (image) displays[id] = { image, mode: modeNext };
+    else delete displays[id];
+    patch({ displays, screen: undefined });
+    dialog.current.close();
+  }
+  async function browse() {
+    dialog.current.showModal();
+    try {
+      const res = await fetch("/api/admin/screens");
+      if (!res.ok) throw Error();
+      list(await res.json());
+    } catch {
+      list(null);
+    }
+  }
+  return (
+    <div className="screenPicker">
+      <button onClick={browse}>
+        {image && <img alt="" src={"/api/admin/media/" + image} />}
+        {name} image
+      </button>
+      {image && (
+        <select
+          aria-label={name + " image sizing"}
+          value={mode}
+          onChange={(e) => save(image, e.target.value)}
+        >
+          <option value="fit">Fit</option>
+          <option value="fill">Fill</option>
+          <option value="stretch">Stretch</option>
+        </select>
+      )}
+      <dialog
+        ref={dialog}
+        aria-label={name + " image library"}
+        className="screenLibrary"
+      >
+        <header>
+          <b>{name} image</b>
+          <button onClick={() => dialog.current.close()}>Close</button>
+        </header>
+        <Picture display title="Upload image" onChange={save} />
+        {image && (
+          <button onClick={() => save(null)}>Remove from screen</button>
+        )}
+        {!library && <p>Could not load your images.</p>}
+        <div>
+          {library?.map((m) => (
+            <button
+              key={m.id}
+              aria-pressed={image === m.id}
+              onClick={() => save(m.id)}
+            >
+              <img
+                loading="lazy"
+                alt={m.filename || "Saved image"}
+                src={"/api/admin/media/" + m.id}
+              />
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </div>
+  );
+}
 function Options({ item, patch, data }) {
+  const [chair, pickChair] = useState("seat");
+  const seats = item.seats || [],
+    max = capacity(item);
   const [desk, choose] = useState(0);
   const tops = desktops(item),
     slot = Math.min(desk, tops.length - 1),
@@ -129,13 +224,7 @@ function Options({ item, patch, data }) {
           />
         </label>
       )}
-      {tv(kind) && (
-        <Picture
-          title="TV image"
-          value={item.screen}
-          onChange={(screen) => patch({ screen })}
-        />
-      )}
+      {tv(kind) && <Screen item={item} id="tv" patch={patch} />}
       {paired(kind) && (
         <label>
           Connected pairs
@@ -162,6 +251,63 @@ function Options({ item, patch, data }) {
       )}
       {tops.length > 0 && (
         <div className="deskExtras">
+          <label>
+            Desk use
+            <select
+              value={role(item)}
+              onChange={(e) => patch({ role: e.target.value })}
+            >
+              <option value="student">Student</option>
+              <option value="advisor">Advisor</option>
+              <option value="flex">Flex</option>
+            </select>
+          </label>
+          <small>
+            {item.seatGroup
+              ? "Grouped · counts as one seat"
+              : seatCount(item) +
+                " assigned " +
+                (seatCount(item) === 1 ? "seat" : "seats")}
+          </small>
+          {max > 0 && (
+            <>
+              <label>
+                Chair · {seats.length} of {max}
+                <select
+                  value={chair}
+                  onChange={(e) => pickChair(e.target.value)}
+                >
+                  {chairKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {catalog[k][0]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={seats.length >= max}
+                onClick={() => patch({ seats: [...seats, chair] })}
+              >
+                Add seat
+              </button>
+              {seats.length > 0 && (
+                <button onClick={() => patch({ seats: seats.slice(0, -1) })}>
+                  Remove last seat
+                </button>
+              )}
+            </>
+          )}
+          {dividable(kind) && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!!item.partitions}
+                onChange={(e) => patch({ partitions: e.target.checked })}
+              />
+              Seat dividers
+            </label>
+          )}
+
           {tops.length > 1 ? (
             <label>
               Desk surface
@@ -177,7 +323,9 @@ function Options({ item, patch, data }) {
                           (kind === "pair"
                             ? ["Left", "Right"]
                             : ["Back", "Front"])[i % 2]
-                        : "Desk " + (i + 1)}
+                        : kind === "blueRound"
+                          ? ["Front", "Left", "Back", "Right"][i]
+                          : "Desk " + (i + 1)}
                   </option>
                 ))}
               </select>
@@ -191,6 +339,10 @@ function Options({ item, patch, data }) {
               <label key={k}>
                 <input
                   type="checkbox"
+                  disabled={
+                    !devices.includes(k) &&
+                    (!fits(item, slot, [...devices, k]) || devices.length >= 5)
+                  }
                   checked={devices.includes(k)}
                   onChange={(e) => {
                     const desks = tops.map((_, i) => item.desks?.[i] || []);
@@ -202,6 +354,34 @@ function Options({ item, patch, data }) {
                 />
                 {label}
               </label>
+            ))}
+          {devices.includes("mini") && (
+            <label>
+              <input
+                type="checkbox"
+                checked={devices.filter((k) => k === "mini").length === 2}
+                disabled={
+                  devices.filter((k) => k === "mini").length === 1 &&
+                  (!fits(item, slot, [...devices, "mini"]) ||
+                    devices.length >= 5)
+                }
+                onChange={(e) => {
+                  const desks = item.desks.slice();
+                  desks[slot] = e.target.checked
+                    ? [...devices, "mini"]
+                    : devices.filter(
+                        (k, i) => k !== "mini" || i === devices.indexOf("mini"),
+                      );
+                  patch({ desks });
+                }}
+              />
+              Second Mac mini
+            </label>
+          )}
+          {displayKeys(item)
+            .filter((k) => k.startsWith(slot + "-"))
+            .map((id) => (
+              <Screen key={id} id={id} item={item} patch={patch} />
             ))}
         </div>
       )}
@@ -279,6 +459,7 @@ function Options({ item, patch, data }) {
                 key={k}
                 value={k}
                 disabled={
+                  item.desks?.some((d) => d.length) ||
                   !validOptions({ ...item, gear: [...gear, k], offset: 0 })
                 }
               >
@@ -454,7 +635,12 @@ function ProjectSwitcher({ state: s }) {
   );
 }
 
-function Inventory({ objects }) {
+function Inventory({ objects: all, data, active }) {
+  const rooms = data.rooms
+    .filter((r) => !active || r[0] === active)
+    .map((r) => ({ name: r[0], items: all.filter((o) => inRoom(o, r[3])) }));
+  const objects = active ? rooms[0]?.items || [] : all;
+  const used = inventory(all).counts;
   const { counts, total, stations } = React.useMemo(
     () => inventory(objects),
     [objects],
@@ -465,7 +651,27 @@ function Inventory({ objects }) {
       <strong>
         {total} {total === 1 ? "asset" : "assets"}
       </strong>
-      <small>Whole space · {stations} student workstations</small>
+      <small>
+        {active ? "Room " + active : "Whole space"} · {stations} student
+        workstations
+      </small>
+      <b>Seats by room</b>
+      {rooms.map(({ name, items }) => {
+        const t = seatTotals(items);
+        return (
+          <div key={name} className="seatSummary">
+            <strong>
+              {name} · {t.student} student {t.student === 1 ? "seat" : "seats"}
+            </strong>
+            <small>
+              {t.advisor} advisor · {t.flex} flex
+            </small>
+          </div>
+        );
+      })}
+      {active && (
+        <small>Stock remaining and additional needs cover all rooms.</small>
+      )}
       <input
         type="search"
         aria-label="Filter inventory"
@@ -495,7 +701,7 @@ function Inventory({ objects }) {
                 <span>
                   {assetNameSafe(k)}
                   {stock[k] ? (
-                    <Stock kind={k} used={counts[k]} />
+                    <Stock kind={k} used={used[k]} />
                   ) : (
                     <small>Purchased</small>
                   )}
@@ -632,7 +838,10 @@ export function Editor({
     const equipment = machine(kind) ? kind : null;
     if (equipment && surface[o?.kind]) {
       const gear = [...(o.gear || []), equipment];
-      if (!validOptions({ ...o, gear, offset: 0 }))
+      if (
+        o.desks?.some((d) => d.length) ||
+        !validOptions({ ...o, gear, offset: 0 })
+      )
         return alert("This surface is full. Extend it or choose a larger one.");
       update(selected, { gear, offset: 0 });
       setPanel("");
@@ -668,19 +877,30 @@ export function Editor({
       );
     } else {
       Object.assign(item, placement(item, item, data, state));
-      for (
-        let n = 1;
-        n < 10 &&
-        objects.some((p) => Math.hypot(p.x - item.x, p.z - item.z) < 0.5);
-        n++
-      )
-        Object.assign(item, placement(item, { x: x + n * 2, z }, data, state));
     }
     setPanel("");
-    change({ objects: [...objects, item] });
-    pick(objects.length);
+    insert([item], 0, 0, room);
   }
   function applyOptions(patch, group) {
+    const next = { ...o, ...patch };
+    if (next.displays) {
+      const keys = displayKeys(next);
+      next.displays = patch.displays = Object.fromEntries(
+        Object.entries(next.displays).filter(([k]) => keys.includes(k)),
+      );
+    }
+    if (
+      !validOptions(next) ||
+      (patch.width && next.desks?.some((d, i) => !fits(next, i, d)))
+    )
+      return state.block("Remove a seat or accessory to make space first.");
+    if (patch.role && o.seatGroup)
+      return change({
+        objects: objects.map((p) =>
+          p.seatGroup === o.seatGroup ? { ...p, role: patch.role } : p,
+        ),
+      });
+
     if (mounted(o.kind) && (patch.width || patch.diagonal)) {
       const s = mountPoint(o, o, data)?.segment;
       if (s && dimensions({ ...o, ...patch })[1] > s.l + 1e-6)
@@ -696,26 +916,81 @@ export function Editor({
     if (grouped || mounted(o.kind)) return;
     update(selected, { angle: (o.angle + dir * 90) % 360 });
   }
-  function duplicate() {
-    if (!canDuplicate) return;
-    const step = state.grid || 1;
-    if (grouped) {
-      const dx = selection.some((i) => objects[i].x + step > data.width)
-        ? -step
-        : step;
-      const dz = selection.some((i) => objects[i].z + step > data.depth)
-        ? -step
-        : step;
-      const copies = translateSelection(objects, selection, dx, dz, data);
-      change({ objects: [...objects, ...copies] });
-      setSelection(copies.map((_, j) => objects.length + j));
-      setMulti(false);
-      return;
-    }
-    const pos = placement(o, { x: o.x + step, z: o.z + step }, data, state);
-    change({ objects: [...objects, { ...o, ...pos }] });
-    pick(objects.length);
+  const [clipboard, store] = useState([]);
+  const selectedItems = selection.map((i) => objects[i]).filter(Boolean);
+  function copy() {
+    if (selectedItems.length) store(selectedItems);
   }
+  function insert(items, dx = 0, dz = 0, target) {
+    if (!items.length || objects.length + items.length > 300) return;
+    const ids = new Map();
+    const source = items.map((p) => {
+      if (!p.seatGroup) return p;
+      if (!ids.has(p.seatGroup)) ids.set(p.seatGroup, crypto.randomUUID());
+      return { ...p, seatGroup: ids.get(p.seatGroup) };
+    });
+    const indices = source.map((_, i) => i);
+    const step = Math.max(1, state.grid || 1);
+    function attempt(x, z) {
+      const copies = translateSelection(source, indices, x, z, data);
+      if (target && copies.some((p) => !inRoom(p, target[3]))) return false;
+      if (
+        state.prevent &&
+        (copies.some((copy) => objects.some((p) => overlap(copy, p))) ||
+          conflict(copies))
+      )
+        return false;
+      if (!change({ objects: [...objects, ...copies] })) return false;
+      setSelection(indices.map((i) => objects.length + i));
+      setMulti(false);
+      return true;
+    }
+    if (attempt(dx, dz)) return;
+    if (!state.prevent || !conflict(source)) {
+      for (let r = 1; r <= 12; r++)
+        for (let t = -r; t < r; t++)
+          for (const [x, z] of [
+            [t, -r],
+            [r, t],
+            [-t, r],
+            [-r, -t],
+          ])
+            if (attempt(dx + x * step, dz + z * step)) return;
+    }
+    state.block(
+      "No clear placement nearby. Move furniture or turn off Prevent overlaps.",
+    );
+  }
+  function paste() {
+    if (!clipboard.length) return;
+    const step = state.grid || 1;
+    if (!active) return insert(clipboard, step, step);
+    const delta = (key, i) =>
+      room[2][i] -
+      clipboard.reduce((sum, p) => sum + p[key], 0) / clipboard.length;
+    insert(clipboard, delta("x", 0), delta("z", 1), room);
+  }
+  function duplicate() {
+    const step = state.grid || 1;
+    insert(selectedItems, step, step, active && room);
+  }
+  function groupSeats(join) {
+    const seatGroup = join ? crypto.randomUUID() : undefined;
+    change({
+      objects: objects.map((p, i) =>
+        selection.includes(i)
+          ? { ...p, seatGroup, role: join ? role(o) : role(p) }
+          : p,
+      ),
+    });
+  }
+  const warning =
+    state.blocked ||
+    (state.collision &&
+      "Overlap · " +
+        state.collision
+          .map((i) => assetName(objects[i].kind) + " #" + (i + 1))
+          .join(" and "));
   const arrows = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -745,7 +1020,10 @@ export function Editor({
         setHelp(false);
       } else if (k === "?") setHelp((v) => !v);
       else if (cmd && k === "a") selectAll();
-      else if (!o) return;
+      else if (cmd && k === "c" && o) copy();
+      else if (cmd && k === "v" && clipboard.length) {
+        if (!e.repeat) paste();
+      } else if (!o) return;
       else if (cmd && k === "d") {
         if (!e.repeat) duplicate();
       } else if (cmd || e.altKey) return;
@@ -883,6 +1161,7 @@ export function Editor({
             "Redo|⌘ / Ctrl Shift Z",
             "Toggle asset|Shift + click",
             "Select all|⌘ / Ctrl A",
+            "Copy / paste|⌘ / Ctrl C / V",
             "Duplicate|⌘ / Ctrl D",
             "Rotate ±90°|R / Shift R",
             "Move|Arrow keys",
@@ -931,6 +1210,15 @@ export function Editor({
             <Fa name="object-group" />
             Multi-select
           </button>
+          {o && <button onClick={copy}>Copy</button>}
+          {clipboard.length > 0 && (
+            <button
+              disabled={objects.length + clipboard.length > 300}
+              onClick={paste}
+            >
+              Paste ({clipboard.length})
+            </button>
+          )}
           {(multi || grouped) && (
             <>
               <span>{selection.length} selected</span>
@@ -953,9 +1241,9 @@ export function Editor({
             </>
           )}
         </div>
-        {(error || notice) && (
+        {(error || warning || notice) && (
           <div className="planNotice" role="alert">
-            {error || notice}
+            {error || warning || notice}
           </div>
         )}
       </div>
@@ -969,7 +1257,7 @@ export function Editor({
           </button>
         </div>
         {tracking ? (
-          <Inventory objects={objects} />
+          <Inventory objects={objects} active={active} data={data} />
         ) : (
           <>
             <select
@@ -985,6 +1273,15 @@ export function Editor({
               ))}
             </select>
             <fieldset disabled={busy === "Loading"} key={selected}>
+              {grouped &&
+                selectedItems.every((p) => desktops(p).length > 0) && (
+                  <button onClick={() => groupSeats(true)}>
+                    Count as one {role(o)} seat
+                  </button>
+                )}
+              {selectedItems.some((p) => p.seatGroup) && (
+                <button onClick={() => groupSeats(false)}>Ungroup seats</button>
+              )}
               {grouped ? (
                 <>
                   <strong>{selection.length} assets selected</strong>
@@ -1142,6 +1439,15 @@ export function Editor({
               )}
             </fieldset>
             <b>Placement</b>
+            <label className="prevent">
+              <input
+                type="checkbox"
+                checked={state.prevent}
+                onChange={(e) => state.setPrevent(e.target.checked)}
+              />
+              Prevent overlaps
+            </label>
+            {!state.prevent && <small>Warn only · Overlaps are allowed.</small>}
             <SnapTools state={state} data={data} />
           </>
         )}

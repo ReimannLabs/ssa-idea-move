@@ -57,7 +57,7 @@ export function inventory(app, db, list) {
     }
     for (const row of db
       .prepare(
-        `SELECT json_extract(o.value,'$.screen') image, coalesce(n.title,d.name) project,d.version,o.key FROM designs d LEFT JOIN space_names n ON n.file=d.file, json_each(d.body,'$.objects') o WHERE d.body LIKE '%"screen"%' AND json_extract(o.value,'$.screen') IS NOT NULL ORDER BY d.created DESC`,
+        `SELECT img.image,img.device, coalesce(n.title,d.name) project,d.version,img.idx AS key FROM designs d LEFT JOIN space_names n ON n.file=d.file JOIN design_images img ON img.design=d.id ORDER BY d.created DESC`,
       )
       .iterate()) {
       add(
@@ -66,7 +66,9 @@ export function inventory(app, db, list) {
           row.project +
           " / v" +
           row.version +
-          " / TV (item " +
+          " / " +
+          row.device +
+          " (item " +
           (row.key + 1) +
           ")",
       );

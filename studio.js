@@ -125,6 +125,18 @@ export function installStudio(app, db, authenticated, list, signed) {
       .some((c) => c.name === "owner")
   )
     db.exec("ALTER TABLE media ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'");
+  db.exec(`CREATE TABLE IF NOT EXISTS screen_library(id TEXT PRIMARY KEY);
+ CREATE VIEW IF NOT EXISTS design_images AS SELECT d.id design,o.key idx,json_extract(o.value,'$.screen') image,'TV' device FROM designs d ,json_each(d.body,'$.objects') o WHERE json_extract(o.value,'$.screen') IS NOT NULL
+ UNION ALL SELECT d.id,o.key,json_extract(a.value,'$.image'),CASE WHEN a.key='tv' THEN 'TV' WHEN a.key LIKE '%mini%' THEN 'Monitor' ELSE 'MacBook' END FROM designs d,json_each(d.body,'$.objects') o,json_each(o.value,'$.displays') a`);
+  app.get("/api/admin/screens", signed, (req, res) =>
+    res.json(
+      db
+        .prepare(
+          "SELECT id,filename FROM media WHERE owner=? AND (id IN (SELECT id FROM screen_library) OR id IN (SELECT image FROM design_images)) ORDER BY created DESC",
+        )
+        .all(req.user.id),
+    ),
+  );
   app.get("/api/media/:id", (req, res) => {
     const id = req.params.id;
     const shared = list(
@@ -144,7 +156,7 @@ export function installStudio(app, db, authenticated, list, signed) {
       !shared &&
       !db
         .prepare(
-          "SELECT 1 FROM designs d, json_each(d.body, '$.objects') o WHERE d.published=1 AND json_extract(o.value,'$.screen')=? LIMIT 1",
+          "SELECT 1 FROM designs d JOIN design_images img ON img.design=d.id WHERE d.published=1 AND img.image=? LIMIT 1",
         )
         .get(id)
     )
@@ -164,7 +176,7 @@ export function installStudio(app, db, authenticated, list, signed) {
         .get(id, req.user.id) &&
       !db
         .prepare(
-          "SELECT 1 FROM designs d,json_each(d.body,'$.objects') o WHERE (d.shared=1 OR (?=1 AND (d.pending=1 OR d.published=1))) AND json_extract(o.value,'$.screen')=? LIMIT 1",
+          "SELECT 1 FROM designs d JOIN design_images img ON img.design=d.id WHERE (d.shared=1 OR (?=1 AND (d.pending=1 OR d.published=1))) AND img.image=? LIMIT 1",
         )
         .get(+!!req.user.admin, id)
     )
@@ -195,6 +207,8 @@ export function installStudio(app, db, authenticated, list, signed) {
         req.user.id,
         req.file.originalname.replace(/\.[^.]+$/, "").slice(0, 140) + ".webp",
       );
+      if (req.body.display === "1")
+        db.prepare("INSERT INTO screen_library VALUES(?)").run(id);
       res.json({ id });
     },
   );
