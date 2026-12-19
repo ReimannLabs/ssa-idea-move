@@ -609,7 +609,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   // Isolate keyboard rotation from automatic wall orientation.
   await page.getByRole("checkbox", { name: "Snap to walls" }).uncheck();
   await click("Owned");
-  assert.equal(await page.locator(".assetTiles button").count(), 15);
+  assert.equal(await page.locator(".assetTiles button").count(), 21);
   const rolling = page.getByRole("button", { name: "Add Grey rolling table" });
   await rolling.getByText("Qty 35 · 35 left").waitFor();
   await rolling.click();
@@ -617,6 +617,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Undo");
   await rolling.getByText("Qty 35 · 35 left").waitFor();
   await click("Purchased");
+  assert.equal(
+    await page.getByRole("button", { name: "Add 3D printer station" }).count(),
+    0,
+  );
+  await click("Add Yamaha Arius 88-key digital piano");
+  await page
+    .locator(".planCosts")
+    .getByText("1 × $1,100", { exact: false })
+    .waitFor();
+  await click("Undo");
   const category = page.getByLabel("Asset category");
   await category.selectOption({ label: "Desks & cubicles" });
   assert.equal(await page.locator(".assetTiles button").count(), 6);

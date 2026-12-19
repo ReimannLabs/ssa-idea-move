@@ -655,11 +655,15 @@ export function mount(
             mat.map = texture;
           }
           const batches = new Map();
-          for (const { x, y, z, c, a, b, h, round, yaw = 0 } of pieces) {
+          for (const { x, y, z, c, a, b, h, round, brace, yaw = 0 } of pieces) {
             const g = (
               round
                 ? new T.CylinderGeometry(a / 2, a / 2, h, 48)
-                : new T.BoxGeometry(a, h, b)
+                : brace
+                  ? new T.BoxGeometry(a, Math.hypot(h, b), a).rotateX(
+                      -Math.atan2(b, h),
+                    )
+                  : new T.BoxGeometry(a, h, b)
             )
               .rotateY((-yaw * Math.PI) / 180)
               .translate(x, y + h / 2, z);

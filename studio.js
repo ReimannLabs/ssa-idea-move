@@ -126,8 +126,8 @@ export function installStudio(app, db, authenticated, list, signed) {
   )
     db.exec("ALTER TABLE media ADD COLUMN owner TEXT NOT NULL DEFAULT 'admin'");
   db.exec(`CREATE TABLE IF NOT EXISTS screen_library(id TEXT PRIMARY KEY);
- CREATE VIEW IF NOT EXISTS design_images AS SELECT d.id design,o.key idx,json_extract(o.value,'$.screen') image,'TV' device FROM designs d ,json_each(d.body,'$.objects') o WHERE json_extract(o.value,'$.screen') IS NOT NULL
- UNION ALL SELECT d.id,o.key,json_extract(a.value,'$.image'),CASE WHEN a.key='tv' THEN 'TV' WHEN a.key LIKE '%mini%' THEN 'Monitor' ELSE 'MacBook' END FROM designs d,json_each(d.body,'$.objects') o,json_each(o.value,'$.displays') a`);
+ DROP VIEW IF EXISTS design_images; CREATE VIEW design_images AS SELECT d.id design,o.key idx,json_extract(o.value,'$.screen') image,'TV' device FROM designs d ,json_each(d.body,'$.objects') o WHERE json_extract(o.value,'$.screen') IS NOT NULL
+ UNION ALL SELECT d.id,o.key,json_extract(a.value,'$.image'),CASE WHEN a.key='tv' THEN 'TV' WHEN a.key LIKE 'imac-%' THEN 'iMac' WHEN a.key LIKE '%mini%' THEN 'Monitor' ELSE 'MacBook' END FROM designs d,json_each(d.body,'$.objects') o,json_each(o.value,'$.displays') a`);
   app.get("/api/admin/screens", signed, (req, res) =>
     res.json(
       db

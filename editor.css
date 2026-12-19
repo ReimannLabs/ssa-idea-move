@@ -1093,3 +1093,28 @@ body:has(.plannerApp) {
 .library .assetTiles .stockQty {
   font-size: 10.5px;
 }
+.planCosts {
+  display: grid;
+  gap: 5px;
+  background: #edf5f1;
+  color: #174b39;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.planCosts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.planCosts > div + div,
+.planCosts small + div {
+  border-top: 1px solid #d6e6de;
+  padding-top: 6px;
+}
+.inspector .planCosts small {
+  font-size: 11px;
+  color: #48685c;
+}

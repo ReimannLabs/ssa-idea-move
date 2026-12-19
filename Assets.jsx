@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { stock, specs } from "./owned.js";
+import { stock, specs, prices } from "./owned.js";
 import { catalog, parts, inventory } from "./furniture.js";
 import { Fa } from "./Icons.jsx";
 const notes = {
@@ -42,6 +42,10 @@ const names = {
   mobile: "Rolling table",
   blue: "Blue sofa",
   armchair: "White chair",
+  arius: "Yamaha Arius",
+  rgbPanel: "RGB panel",
+  softbox: "Softbox",
+  rodecaster: "RØDECaster Pro",
   x1c: "Bambu Lab X1C",
   laser: "Glowforge Plus HD",
   pair: "Wall pair",
@@ -70,6 +74,7 @@ const boxes = Object.fromEntries(
   ]),
 );
 export function size(k, width, o) {
+  if (k === "rodecaster") return "350 × 275 × 82 mm";
   if (specs[k]) {
     const [, w, d, h] = specs[k];
     return (
@@ -110,12 +115,20 @@ function projection(kind, angle) {
     0.46 * (sin * x + cos * z) - 0.89 * y,
   ];
   const faces = [];
-  for (const { x, y, z, a, b, h, c, round } of boxes[kind]) {
+  for (const { x, y, z, a, b, h, c, round, brace, yaw = 0 } of boxes[kind]) {
     const dx = a / 2,
       dz = b / 2;
     const X = sin > 0 ? dx : -dx,
       Z = cos > 0 ? dz : -dz;
-    const point = ([u, v, w]) => project(x + u, y + v, z + w);
+    const point = ([u, v, w]) => {
+      if (brace) w = (v ? -dz : dz) + Math.sign(w) * dx;
+      const theta = (yaw * Math.PI) / 180;
+      return project(
+        x + u * Math.cos(theta) - w * Math.sin(theta),
+        y + v,
+        z + w * Math.cos(theta) + u * Math.sin(theta),
+      );
+    };
     const depth = sin * x + cos * z + 0.52 * (y + h / 2);
     const face = (shade, ...points) =>
       faces.push({ depth, c, shade, p: points.map(point) });
@@ -235,11 +248,21 @@ export const categories = {
     "peg",
   ],
   "Displays & boards": ["podium", "wall", "rolling", "board"],
-  "Maker equipment": ["x1c", "laser", "printer"],
+  "Maker equipment": ["x1c", "laser"],
+  "Music & media": ["arius", "imac", "rodecaster", "rgbPanel", "softbox"],
 };
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+});
+export const money = (cents) => dollars.format(cents / 100);
 export function Stock({ kind, used = 0 }) {
   const qty = stock[kind];
-  if (!qty) return null;
+  if (!qty)
+    return prices[kind] ? (
+      <span className="stockQty">{money(prices[kind])} each</span>
+    ) : null;
   return (
     <span className="stockQty" data-over={used > qty}>
       Qty {qty} ·{" "}

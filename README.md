@@ -128,3 +128,7 @@ The satin metal grain and staggered mortar joints are generated patterns. The ot
 **Assets → Owned** lists the school inventory. **Purchased** holds the other catalog items. Quantities are calculated independently for the current layout across all rooms, including equipment on work surfaces. Existing grey rolling tables count toward the 35 owned. Exceeding stock shows an overage and still allows placement. **Asset tracker** shows placed counts.
 
 The countertop drawer chest has estimated dimensions of 26.5 × 12 × 14 inches. Select a supporting surface before adding it or the planner will include a warehouse workbench. Table adjustment starts at an assumed 24 inches and tops out at the specified 36 inches. The two interior shelf heights move together by up to five inches in either direction.
+
+**Additional costs** in Properties covers the whole layout. In Asset tracker it follows the room selection. The Yamaha Arius costs $1,100 per piano. Only items with a listed price contribute to totals. Add future quotes to `prices` in `owned.js` using integer cents per unit.
+
+**Music & media** includes the piano under Purchased and the iMac, RØDECaster Pro, RGB panel and softbox under Owned. Select a work surface before adding an iMac or mixer to it. Without a surface selected, the editor adds a supporting desk. Both lights use an estimated 26-inch tripod footprint and an adjustable overall height of 48–96 inches. The softbox lamp housing is estimated.

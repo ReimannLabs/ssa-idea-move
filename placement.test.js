@@ -177,17 +177,20 @@ test("inventory counts connected pairs, equipped surfaces and accessories", () =
 
 test("owned stock and model dimensions match the school inventory", async () => {
   const { stock, specs } = await import("./owned.js");
-  assert.equal(Object.keys(stock).length, 15);
+  assert.equal(Object.keys(stock).length, 21);
   assert.equal(
     Object.values(stock).reduce((a, b) => a + b, 0),
-    156,
+    167,
   );
   for (const [kind, [, w, d, h]] of Object.entries(specs)) {
     const item = { kind, color: catalog[kind][3] };
     assert.deepEqual(dimensions(item).slice(1), [w / 12, d / 12]);
     const top = Math.max(...parts(item).map((p) => p.y + p.h)) * 12;
     assert.ok(Math.abs(top - h) < 0.02, kind);
-    assert.equal(validOptions(item), kind !== "toolTop");
+    assert.equal(
+      validOptions(item),
+      !["toolTop", "imac", "rodecaster"].includes(kind),
+    );
   }
   const bench = { kind: "warehouse", gear: ["toolTop"] };
   assert.ok(validOptions(bench));
@@ -328,6 +331,52 @@ test("each divided round table quadrant fits a MacBook, iPad and notebook", () =
       assert.ok(
         Math.max(Math.abs(p.x) - p.a / 2 - z, Math.abs(p.z) - p.b / 2 - x) >
           0.046,
+      );
+    }
+  }
+});
+
+test("media equipment, owned quantities and additional costs", async () => {
+  const { stock, additionalCosts } = await import("./owned.js");
+  assert.deepEqual(
+    [
+      stock.lockable,
+      stock.adjustable,
+      stock.x1c,
+      stock.laser,
+      stock.imac,
+      stock.rodecaster,
+      stock.rgbPanel,
+      stock.softbox,
+    ],
+    [3, 6, 1, 1, 2, 1, 1, 2],
+  );
+  const desk = { kind: "computer", gear: ["imac", "imac"] };
+  assert.ok(validOptions(desk));
+  assert.deepEqual(
+    parts(desk)
+      .filter((p) => p.face)
+      .map((p) => p.face),
+    displayKeys(desk),
+  );
+  const counts = inventory([
+    desk,
+    { kind: "bench", gear: ["laser", "x1c"] },
+    { kind: "arius" },
+    { kind: "arius" },
+  ]).counts;
+  assert.equal(counts.imac, 2);
+  assert.equal(additionalCosts(counts).total, 220000);
+  assert.equal(additionalCosts({ imac: 3 }).total, 0);
+  for (const kind of ["softbox", "rgbPanel"]) {
+    assert.ok(!validOptions({ kind, height: 97 }));
+    for (const height of [48, 80, 96]) {
+      assert.ok(validOptions({ kind, height }));
+      assert.ok(
+        Math.abs(
+          Math.max(...parts({ kind, height }).map((p) => p.y + p.h)) * 12 -
+            height,
+        ) < 0.01,
       );
     }
   }

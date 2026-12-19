@@ -1,4 +1,4 @@
-import { ownedCatalog, ownedParts, specs } from "./owned.js";
+import { ownedCatalog, ownedParts, specs, tripod } from "./owned.js";
 // Labels, width and depth in feet, finish.
 export const catalog = {
   ...ownedCatalog,
@@ -45,7 +45,8 @@ export const surface = {
   desk: 2.65,
   counter: 3,
 };
-export const machine = (k) => k === "laser" || k === "x1c" || k === "toolTop";
+export const equipmentKinds = ["x1c", "laser", "toolTop", "imac", "rodecaster"];
+export const machine = (k) => equipmentKinds.includes(k);
 export const extras = {
   macbook: "MacBook",
   ipad: "iPad",
@@ -286,6 +287,9 @@ export function fits(o, slot, devices) {
 }
 export function displayKeys(o) {
   const keys = tv(o.kind) ? ["tv"] : [];
+  o.gear?.forEach((k, i) => {
+    if (k === "imac") keys.push("imac-" + i);
+  });
   o.desks?.forEach((items, i) => {
     let n = 0;
     for (const k of items) {
@@ -427,12 +431,13 @@ export function usedWidth(gear) {
   );
 }
 export function validOptions(o) {
+  if (o.gear !== undefined && !Array.isArray(o.gear)) return false;
   if (
     o.height !== undefined &&
-    (o.kind !== "adjustable" ||
-      !Number.isInteger(o.height) ||
-      o.height < 24 ||
-      o.height > 36)
+    (!Number.isInteger(o.height) ||
+      (tripod(o.kind)
+        ? o.height < 48 || o.height > 96
+        : o.kind !== "adjustable" || o.height < 24 || o.height > 36))
   )
     return false;
   if (
@@ -513,7 +518,6 @@ export function validOptions(o) {
   if (o.gear === undefined) return o.offset === undefined;
   if (
     !surface[o.kind] ||
-    !Array.isArray(o.gear) ||
     o.gear.length > 16 ||
     !o.gear.every(machine)
   )
@@ -771,11 +775,12 @@ export function parts(o) {
   furnishDesks(o, pieces);
   if (o.gear?.length) {
     let left = (o.offset || 0) - usedWidth(o.gear) / 2;
-    for (const k of o.gear) {
+    for (const [index, k] of o.gear.entries()) {
       const [, width, , finish] = catalog[k];
       for (const p of parts({ kind: k, color: finish }))
         pieces.push({
           ...p,
+          ...(p.face ? { face: "imac-" + index } : {}),
           x: p.x + left + width / 2,
           y: p.y + (o.height ? o.height / 12 : surface[kind]),
         });

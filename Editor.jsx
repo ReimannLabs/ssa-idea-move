@@ -1,8 +1,9 @@
 import { Render } from "./Render.jsx";
 import React, { useState, useEffect } from "react";
-import { stock } from "./owned.js";
+import { stock, tripod, specs, additionalCosts, prices } from "./owned.js";
 import {
   Stock,
+  money,
   categories,
   AssetIcon,
   Assets,
@@ -16,6 +17,7 @@ import {
   dimensions,
   spans,
   machine,
+  equipmentKinds,
   surface,
   usedWidth,
   validOptions,
@@ -51,8 +53,9 @@ function Screen({ item, id, patch }) {
   const dialog = React.useRef();
   const [library, list] = useState([]);
   const { image, mode = "fit" } = item.displays?.[id] || { image: item.screen };
-  const name =
-    id === "tv"
+  const name = id.startsWith("imac-")
+    ? "iMac " + (Number(id.split("-")[1]) + 1)
+    : id === "tv"
       ? "TV"
       : id.endsWith("macbook")
         ? "MacBook"
@@ -142,6 +145,19 @@ function Options({ item, patch, data }) {
   const limit = Math.floor((width - used) * 20) / 40;
   return (
     <>
+      {tripod(kind) && (
+        <label>
+          Overall height · {item.height ?? specs[kind][3]}″
+          <input
+            type="range"
+            aria-label="Light height in inches"
+            min="48"
+            max="96"
+            value={item.height ?? specs[kind][3]}
+            onChange={(e) => patch({ height: +e.target.value }, "height")}
+          />
+        </label>
+      )}
       {kind === "adjustable" && (
         <label>
           Table height · {item.height ?? 36}″
@@ -426,12 +442,34 @@ function Options({ item, patch, data }) {
               <Tool
                 title={"Remove " + assetName(k)}
                 icon="xmark"
-                onClick={() =>
-                  patch({ gear: gear.filter((_, j) => j !== i), offset: 0 })
-                }
+                onClick={() => {
+                  const displays = {};
+                  for (const [id, value] of Object.entries(
+                    item.displays || {},
+                  )) {
+                    if (!id.startsWith("imac-")) displays[id] = value;
+                    else {
+                      const index = Number(id.slice(5));
+                      if (index !== i)
+                        displays["imac-" + (index > i ? index - 1 : index)] =
+                          value;
+                    }
+                  }
+                  patch({
+                    gear: gear.filter((_, j) => j !== i),
+                    offset: 0,
+                    displays,
+                  });
+                }}
               />
             </div>
           ))}
+          {gear.map(
+            (k, i) =>
+              k === "imac" && (
+                <Screen item={item} key={i} id={"imac-" + i} patch={patch} />
+              ),
+          )}
           {gear.length > 0 && limit > 0 && (
             <label>
               Position on surface
@@ -455,7 +493,7 @@ function Options({ item, patch, data }) {
             <option value="" disabled>
               Add equipment…
             </option>
-            {["x1c", "laser", "toolTop"].map((k) => (
+            {equipmentKinds.map((k) => (
               <option
                 key={k}
                 value={k}
@@ -636,6 +674,28 @@ function ProjectSwitcher({ state: s }) {
   );
 }
 
+function Costs({ counts, scope }) {
+  const { lines, total } = additionalCosts(counts);
+  return (
+    <div className="planCosts">
+      <div>
+        <b>Additional costs</b>
+        <b>{money(total)}</b>
+      </div>
+      <small>{scope} · Priced items only</small>
+      {lines.map(({ kind, quantity, unit, subtotal }) => (
+        <div key={kind}>
+          <span>
+            {assetName(kind)}
+            <br />
+            {quantity} × {money(unit)}
+          </span>
+          <b>{money(subtotal)}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
 function Inventory({ objects: all, data, active }) {
   const rooms = data.rooms
     .filter((r) => !active || r[0] === active)
@@ -689,6 +749,10 @@ function Inventory({ objects: all, data, active }) {
           </tfoot>
         )}
       </table>
+      <Costs
+        counts={counts}
+        scope={active ? "Room " + active : "Whole space"}
+      />
       {active && <small>Stock totals cover all rooms.</small>}
       <input
         type="search"
@@ -699,6 +763,7 @@ function Inventory({ objects: all, data, active }) {
       />
       {Object.entries({
         ...categories,
+        ...(counts.printer ? { "Legacy assets": ["printer"] } : {}),
         "Desk accessories": Object.keys(extras),
       }).map(([name, keys]) => {
         const rows = keys.filter(
@@ -721,7 +786,9 @@ function Inventory({ objects: all, data, active }) {
                   {stock[k] ? (
                     <Stock kind={k} used={used[k]} />
                   ) : (
-                    <small>Purchased</small>
+                    <small>
+                      {prices[k] ? money(prices[k]) + " each" : "Purchased"}
+                    </small>
                   )}
                 </span>
                 <b>{counts[k]}</b>
@@ -869,7 +936,13 @@ export function Editor({
       setPanel("");
       return;
     }
-    if (equipment) kind = equipment === "toolTop" ? "warehouse" : "bench";
+    if (equipment)
+      kind =
+        equipment === "imac" || equipment === "rodecaster"
+          ? "desk"
+          : equipment === "toolTop"
+            ? "warehouse"
+            : "bench";
     const [x, z] = room[2];
     let item = { kind, x, z, angle: 0, color: catalog[kind][3] };
     if (kind === "wall") item.diagonal = 63;
@@ -1476,6 +1549,7 @@ export function Editor({
                 </>
               )}
             </fieldset>
+            <Costs counts={inventory(objects).counts} scope="Whole space" />
             <b>Placement</b>
             <label className="prevent">
               <input
