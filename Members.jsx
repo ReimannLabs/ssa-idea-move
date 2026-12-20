@@ -396,7 +396,7 @@ function ProjectCard({ v, preview, open, copy, busy }) {
       preview
         .current(
           canvas.current,
-          (copy ? "community/" : "admin/designs/") + v.id,
+          (copy ? "community/" : "admin/designs/") + v.id + "?preview=1",
         )
         .then((render) => {
           if (gone) return;

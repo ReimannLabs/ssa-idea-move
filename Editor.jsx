@@ -1,4 +1,4 @@
-import { Render } from "./Render.jsx";
+import { Render, plannerEvent } from "./Render.jsx";
 import React, { useState, useEffect } from "react";
 import { stock, tripod, specs, additionalCosts, prices } from "./owned.js";
 import {
@@ -898,6 +898,47 @@ export function Editor({
   onClose,
   children,
 }) {
+  useEffect(() => {
+    let start = performance.now(),
+      last = start,
+      visible = !document.hidden;
+    function flush() {
+      const now = performance.now(),
+        seconds = (Math.min(now, last + 60000) - start) / 1000;
+      if (visible && seconds > 0)
+        plannerEvent("editing", Math.min(60, seconds));
+      start = now;
+    }
+    function activity() {
+      const now = performance.now();
+      if (now - last > 60000) {
+        flush();
+        start = now;
+      }
+      last = now;
+    }
+    function visibility() {
+      flush();
+      visible = !document.hidden;
+      if (visible) activity();
+    }
+    const timer = setInterval(flush, 30000);
+    const listeners = {
+      pointerdown: activity,
+      keydown: activity,
+      wheel: activity,
+      visibilitychange: visibility,
+      pagehide: flush,
+    };
+    for (const [event, handler] of Object.entries(listeners))
+      window.addEventListener(event, handler);
+    return () => {
+      clearInterval(timer);
+      flush();
+      for (const [event, handler] of Object.entries(listeners))
+        window.removeEventListener(event, handler);
+    };
+  }, []);
   const [tracking, track] = useState(false);
   const [rendering, render] = useState(false);
   const [tab, setTab] = useState("Assets"),

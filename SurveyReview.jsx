@@ -307,7 +307,7 @@ export function Live({ id }) {
           </section>
           <div className="qr">
             <QRCodeSVG
-              value={url}
+              value={url + "?src=qr"}
               level="M"
               size={400}
               marginSize={4}

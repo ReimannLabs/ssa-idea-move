@@ -1,3 +1,4 @@
+import { count } from "./analytics.js";
 import { randomBytes } from "node:crypto";
 import express from "express";
 import sharp from "sharp";
@@ -45,6 +46,7 @@ export function installRenders(app, db, signed, limit) {
       } while (
         !insert.run(id, req.user.id, req.user.username, created, bytes).changes
       );
+      count(db, "share");
       res.json({ id, created });
     },
   );
@@ -69,6 +71,7 @@ export function installRenders(app, db, signed, limit) {
       .get(req.params.id);
     if (!row) return res.sendStatus(404);
     const date = new Date(row.created);
+    if (row.author) count(db, "renderView");
     const author = row.author
       ?.replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")

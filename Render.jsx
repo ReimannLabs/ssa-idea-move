@@ -99,6 +99,14 @@ function SharedImages({ back }) {
     </div>
   );
 }
+export function plannerEvent(event, seconds) {
+  fetch("/api/planner-activity", {
+    headers: { "X-Move": "1", "Content-Type": "application/json" },
+    keepalive: true,
+    method: "POST",
+    body: JSON.stringify({ event, seconds }),
+  }).catch(() => {});
+}
 export function Render({ data, plan, active, close, canPublish }) {
   const [manage, showList] = useState(false),
     [shared, published] = useState(null);
@@ -205,6 +213,9 @@ export function Render({ data, plan, active, close, canPublish }) {
       )
     )
       return;
+    const start = performance.now();
+    const log = (event) =>
+      plannerEvent(event, (performance.now() - start) / 1000);
     work(share ? "share" : "download");
     published(null);
     warn("");
@@ -225,6 +236,7 @@ export function Render({ data, plan, active, close, canPublish }) {
           if (!res.ok) throw Error();
           published((await res.json()).id);
         } catch {
+          log("renderError");
           warn(
             "Could not share this render. Check your connection and publishing permission.",
           );
@@ -244,8 +256,10 @@ export function Render({ data, plan, active, close, canPublish }) {
           .join(" - ")
           .replace(/[^a-zA-Z0-9 ._-]/g, "_") + ".png";
       a.click();
+      log("download");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
+      log("renderError");
       warn("Couldn’t render this image. Try a lower resolution.");
     } finally {
       if (scene === view.current) {

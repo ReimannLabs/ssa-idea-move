@@ -1,6 +1,75 @@
 import React, { useEffect, useState } from "react";
 import { Space } from "./Space.jsx";
 
+import { Analytics } from "./Analytics.jsx";
+
+// Keep identifiers separate from page and account records on the server.
+function audience(view) {
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return {};
+  try {
+    const now = Date.now(),
+      random = () =>
+        Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
+    let data = JSON.parse(localStorage.getItem("usageKeys") || "null");
+    if (!data || now >= data.until)
+      data = { visitor: random(), until: now + 30 * 86400000 };
+    if (!data.session || now - data.last >= 1800000) data.session = random();
+    data.last = now;
+    localStorage.setItem("usageKeys", JSON.stringify(data));
+    const result = { visitor: data.visitor, session: data.session };
+    if (view) {
+      const last = JSON.parse(sessionStorage.getItem("usageRoute") || "null");
+      if (last?.session === data.session) result.previous = last.route;
+      const route = location.pathname.split("/")[1] || "home";
+      sessionStorage.setItem(
+        "usageRoute",
+        JSON.stringify({ session: data.session, route }),
+      );
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+function categories(previous) {
+  const ua = navigator.userAgent;
+  const browser = /Edg/.test(ua)
+    ? "Edge"
+    : /Firefox|FxiOS/.test(ua)
+      ? "Firefox"
+      : /Chrome|CriOS/.test(ua)
+        ? "Chrome"
+        : /Safari/.test(ua)
+          ? "Safari"
+          : "Other";
+  const device =
+    /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ||
+    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+      ? "Tablet"
+      : /Mobile|iPhone/i.test(ua)
+        ? "Phone"
+        : "Desktop";
+  let source = previous ? "Internal" : "Direct";
+  try {
+    const ref = new URL(document.referrer);
+    source =
+      ref.origin === location.origin
+        ? "Internal"
+        : /(^|\.)(google|bing|duckduckgo|yahoo)\./i.test(ref.hostname)
+          ? "Search"
+          : /(^|\.)(facebook|instagram|linkedin|reddit|x|t)\./i.test(
+                ref.hostname,
+              )
+            ? "Social"
+            : "Referral";
+  } catch {}
+  if (new URLSearchParams(location.search).get("src") === "qr")
+    source = "QR code";
+  return { browser, device, source };
+}
+
 export function recordVisit() {
   let start;
   const report = (view = false) => {
@@ -8,11 +77,18 @@ export function recordVisit() {
     if (!view && start == null) return;
     const seconds = view ? 0 : Math.min(60, (now - start) / 1000);
     start = document.hidden ? null : now;
+    const keys = audience(view);
     fetch("/api/visit", {
       method: "POST",
       keepalive: true,
       headers: { "Content-Type": "application/json", "X-Move": "1" },
-      body: JSON.stringify({ page: location.pathname, view, seconds }),
+      body: JSON.stringify({
+        page: location.pathname,
+        view,
+        seconds,
+        ...keys,
+        ...(view ? categories(keys.previous) : {}),
+      }),
     }).catch(() => {});
   };
   report(true);
@@ -30,10 +106,19 @@ export function Usage({ items }) {
   const [metric, selectMetric] = useState(0);
   const [stats, set] = useState();
   useEffect(() => {
-    fetch("/api/admin/usage")
-      .then((r) => r.json())
-      .then(set)
-      .catch(() => set({}));
+    const refresh = () =>
+      fetch("/api/admin/usage")
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.days) set(data);
+          else throw Error();
+        })
+        .catch(() => set((prev) => prev || {}));
+    refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 60000);
+    return () => clearInterval(timer);
   }, []);
   if (!stats?.days)
     return (
@@ -69,6 +154,8 @@ export function Usage({ items }) {
     <>
       <div className="prefPanel metrics" id="usage" tabIndex={-1}>
         <h2>Usage · Last 30 days</h2>
+        {stats.analytics && <Analytics stats={stats} />}
+        <h3>Site totals</h3>
         <div className="meters">
           {values.map(([title, v], i) => (
             <button
@@ -292,10 +379,19 @@ export function Policy({ privacy }) {
           <h2>Usage and storage</h2>
           <p>
             The app keeps daily totals for page views, visible time, requests,
-            errors, response sizes and storage for 30 days. These metrics omit
-            IP addresses, individual identifiers, query strings and answers. The
-            app uses a temporary cookie for sign-in and remembers sidebar
-            preferences locally.
+            errors, response sizes and storage for 30 days. We count broad
+            device, browser, referral and navigation categories. To estimate
+            return visits, we store random browser and session keys locally. The
+            browser key rotates after 30 days and the session changes after 30
+            minutes of inactivity. We skip these keys when Global Privacy
+            Control or Do Not Track is enabled. The server stores hashed keys
+            with session timing separately from page totals, accounts and survey
+            responses. The coordinator can see member sign-in and activity
+            dates. We also record editing time by account and count floorplan
+            changes, views, copies and exports. These analytics are kept for 30
+            days and exclude IP addresses, full referrals, query strings and
+            survey answers. The app uses a temporary cookie for sign-in and
+            remembers sidebar preferences locally.
           </p>
           <p>
             Cloudflare handles connections and may process IP addresses and

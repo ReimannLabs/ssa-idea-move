@@ -1,3 +1,4 @@
+import { count, memberDay } from "./analytics.js";
 import {
   randomUUID,
   randomBytes,
@@ -21,6 +22,7 @@ export function accounts(app, db, limit) {
   const sessions = new Map();
   const find = db.prepare("SELECT * FROM planners WHERE username=?");
   function session(res, req, id) {
+    memberDay(db, id, true);
     const key = randomUUID();
     sessions.delete(token(req));
     for (const [sid, s] of sessions)
@@ -48,6 +50,11 @@ export function accounts(app, db, limit) {
               .get(s.id);
       if (user) {
         req.user = user;
+        const today = Math.floor(Date.now() / 86400000);
+        if (s.active !== today) {
+          memberDay(db, s.id);
+          s.active = today;
+        }
         return next();
       }
     }
@@ -101,8 +108,12 @@ export function accounts(app, db, limit) {
     async (req, res) => {
       const username = normalize(req.body.username) || "admin",
         pass = req.body.password;
-      const deny = () =>
-        res.status(401).json({ error: "Incorrect username or password." });
+      const deny = () => {
+        count(db, "failedLogin");
+        return res
+          .status(401)
+          .json({ error: "Incorrect username or password." });
+      };
       if (typeof pass !== "string" || !pass || pass.length > 10000)
         return deny();
       if (username === "admin") {

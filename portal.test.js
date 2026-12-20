@@ -390,6 +390,18 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Usage");
   await page.locator(".plot > div").first().waitFor();
   assert.equal(await page.locator(".plot > div").count(), 30);
+  for (const [name, label] of [
+    ["Website traffic", "Unique browsers"],
+    ["User account analytics", "Failed logins"],
+    ["Floorplan analytics", "Current proposals"],
+    ["Automated insights", "Participation"],
+  ]) {
+    await click(name);
+    await page
+      .locator(".usageReport")
+      .getByText(label, { exact: true })
+      .waitFor();
+  }
   await page.locator(".meters button").nth(1).click();
   await page
     .locator("figcaption")

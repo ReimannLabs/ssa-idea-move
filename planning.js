@@ -1,3 +1,11 @@
+import {
+  setupAnalytics,
+  pruneAnalytics,
+  count,
+  edits,
+  analytics,
+  traffic,
+} from "./analytics.js";
 import { randomUUID } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { catalog, screenIds, validOptions } from "./furniture.js";
@@ -12,12 +20,14 @@ export function recordDeployment(db) {
   }
 }
 export function usage(app, db, dir) {
+  setupAnalytics(db);
   db.exec(`CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, requests INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0, storage INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS visits(day TEXT,page TEXT,views INTEGER DEFAULT 0,seconds REAL DEFAULT 0,PRIMARY KEY(day,page))`);
   db.exec(
     "CREATE TABLE IF NOT EXISTS deployments(revision TEXT, started INTEGER, note TEXT)",
   );
   function sample() {
+    pruneAnalytics(db);
     const date = day();
     const bytes = [dir, dir + "/files"].reduce(
       (sum, d) =>
@@ -92,11 +102,13 @@ export function usage(app, db, dir) {
       db.prepare(
         "INSERT INTO visits VALUES(?,?,?,?) ON CONFLICT(day,page) DO UPDATE SET views=views+excluded.views,seconds=seconds+excluded.seconds",
       ).run(day(), page, Number(view === true), seconds);
+      traffic(db, req.body);
       res.sendStatus(204);
     });
     app.get("/api/admin/usage", authenticated, (req, res) => {
       sample();
       res.json({
+        analytics: analytics(db),
         deployments: db
           .prepare("SELECT * FROM deployments ORDER BY rowid DESC")
           .all(),
@@ -203,6 +215,7 @@ export function designs(app, db, signed, authenticated) {
         req.user.id,
         JSON.stringify(plan),
       );
+      count(db, "copy", req.params.id);
       db.exec("COMMIT");
       res.json({ file: id });
     } catch (error) {
@@ -213,13 +226,14 @@ export function designs(app, db, signed, authenticated) {
   app.get("/api/community/:id", signed, (req, res) => {
     const row = db
       .prepare(
-        "SELECT id,name,version,body FROM designs WHERE id=? AND (" +
+        "SELECT id,name,version,shared,body FROM designs WHERE id=? AND (" +
           visibility +
           ")",
       )
       .get(req.params.id, +!!req.user.admin);
     if (!row) return res.sendStatus(404);
-    const { body, ...meta } = row;
+    const { body, shared, ...meta } = row;
+    if (shared && req.query.preview !== "1") count(db, "sharedView", row.id);
     res.json({
       ...meta,
       ...JSON.parse(body),
@@ -310,6 +324,7 @@ export function designs(app, db, signed, authenticated) {
         )
         .get(req.params.id, ...(admin ? [req.user.id] : []));
       if (!row) return res.sendStatus(404);
+      if (!admin) count(db, "proposalView");
       const { body, ...meta } = row;
       res.json({
         ...meta,
@@ -371,68 +386,67 @@ export function designs(app, db, signed, authenticated) {
       file &&
       db
         .prepare(
-          "SELECT version FROM designs WHERE file=? AND owner=? ORDER BY version DESC LIMIT 1",
+          "SELECT version,body FROM designs WHERE file=? AND owner=? ORDER BY version DESC LIMIT 1",
         )
         .get(file, req.user.id);
     if (file && !last) return res.sendStatus(400);
     const id = randomUUID(),
       created = Date.now(),
       version = (last?.version || 0) + 1;
+    const body = JSON.stringify({
+      colors,
+      objects: objects.map(
+        ({
+          kind,
+          x,
+          z,
+          angle,
+          color,
+          width,
+          height,
+          shelfShift,
+          gear,
+          offset,
+          screen,
+          diagonal,
+          count,
+          seats,
+          role,
+          seatGroup,
+          partitions,
+          displays,
+          desks,
+        }) => ({
+          screen,
+          diagonal,
+          count,
+          seats,
+          role,
+          seatGroup,
+          partitions,
+          displays,
+          desks,
+          width,
+          height,
+          shelfShift,
+          gear,
+          offset,
+          kind,
+          x,
+          z,
+          angle,
+          color,
+        }),
+      ),
+    });
     db.prepare(
       "INSERT INTO designs(id,file,name,version,created,owner,body) VALUES(?,?,?,?,?,?,?)",
-    ).run(
-      id,
-      file || id,
-      name.trim(),
-      version,
-      created,
-      req.user.id,
-      JSON.stringify({
-        colors,
-        objects: objects.map(
-          ({
-            kind,
-            x,
-            z,
-            angle,
-            color,
-            width,
-            height,
-            shelfShift,
-            gear,
-            offset,
-            screen,
-            diagonal,
-            count,
-            seats,
-            role,
-            seatGroup,
-            partitions,
-            displays,
-            desks,
-          }) => ({
-            screen,
-            diagonal,
-            count,
-            seats,
-            role,
-            seatGroup,
-            partitions,
-            displays,
-            desks,
-            width,
-            height,
-            shelfShift,
-            gear,
-            offset,
-            kind,
-            x,
-            z,
-            angle,
-            color,
-          }),
-        ),
-      }),
+    ).run(id, file || id, name.trim(), version, created, req.user.id, body);
+    edits(
+      db,
+      last ? JSON.parse(last.body) : { objects: [], colors: {} },
+      JSON.parse(body),
+      JSON.parse(plan.plan).rooms,
     );
     res.json({
       id,
@@ -453,9 +467,10 @@ export function designs(app, db, signed, authenticated) {
     if (!row) return res.sendStatus(404);
     const { published, shared, pending } = req.body;
     if (typeof shared === "boolean") row.shared = +shared;
-    else if (typeof pending === "boolean" && !row.published)
+    else if (typeof pending === "boolean" && !row.published) {
+      if (pending && !row.pending) count(db, "review");
       row.pending = +pending;
-    else if (typeof published === "boolean") {
+    } else if (typeof published === "boolean") {
       if (published && !req.user.publisher) return res.sendStatus(403);
       row.published = +published;
       row.pending = 0;

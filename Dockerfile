@@ -12,7 +12,7 @@ LABEL org.opencontainers.image.source="https://github.com/ReimannLabs/ssa-idea-m
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY --chmod=644 renders.js inventory.js accounts.js package.json server.js results.js planning.js furniture.js owned.js studio.js fontCatalog.json space.js boards.js questions.js ./
+COPY --chmod=644 analytics.js placement.js renders.js inventory.js accounts.js package.json server.js results.js planning.js furniture.js owned.js studio.js fontCatalog.json space.js boards.js questions.js ./
 ENV NODE_ENV=production DATA_DIR=/data
 USER node
 EXPOSE 3000

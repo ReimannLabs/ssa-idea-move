@@ -1,3 +1,4 @@
+import { plannerTelemetry } from "./analytics.js";
 import { installRenders } from "./renders.js";
 import { inventory } from "./inventory.js";
 import { accounts } from "./accounts.js";
@@ -134,6 +135,7 @@ app.post("/api/respond", limit(150), (req, res) => {
 });
 const { signed, authenticated } = accounts(app, db, limit);
 metrics(authenticated, limit);
+plannerTelemetry(app, db, signed, limit);
 designs(app, db, signed, authenticated);
 installRenders(app, db, signed, limit);
 installStudio(app, db, authenticated, list, signed);

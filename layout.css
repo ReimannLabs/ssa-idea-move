@@ -762,3 +762,139 @@ footer .legal {
     overflow: auto;
   }
 }
+
+.usageReport {
+  margin-bottom: 28px;
+  min-width: 0;
+}
+.usageTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: #eef4f1;
+  border-radius: 10px;
+}
+.dashboard .usageTabs button {
+  flex: 1 1 auto;
+  font-size: 14px;
+  padding: 10px;
+  background: transparent;
+  border: 0;
+  color: #38574c;
+  border-radius: 7px;
+}
+.dashboard .usageTabs button[aria-pressed="true"] {
+  background: white;
+  color: #006145;
+  box-shadow: 0 1px 4px #14372e21;
+}
+.usageGrid,
+.usageCards {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.usageCards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+}
+.usageCards div,
+.usageBox {
+  min-width: 0;
+  border: 1px solid #dce6e1;
+  border-radius: 12px;
+  padding: 16px;
+  background: white;
+}
+.usageCards dt,
+.usageReport p,
+.usageRank {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #456057;
+}
+.usageCards dd {
+  margin: 6px 0 0;
+  font-weight: 650;
+  font-size: 22px;
+  color: #164939;
+}
+.usageBox {
+  overflow: auto;
+  max-height: 330px;
+  overflow-wrap: anywhere;
+}
+.usageReport h4 {
+  margin: 20px 0 10px;
+  font-size: 16px;
+}
+.usageBox h4 {
+  margin: 0 0 6px;
+}
+.usageBox p {
+  margin: 0;
+}
+.usageBox table {
+  min-width: 690px;
+  font-size: 14px;
+  overflow-wrap: normal;
+}
+.usageBox th {
+  background: #eff6f2;
+}
+.usageRank {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  margin-top: 14px;
+}
+.usageRank i {
+  grid-column: 1/-1;
+  height: 6px;
+  background: #07845e;
+  border-radius: 6px;
+  transform-origin: left;
+}
+.usageHeat {
+  min-width: 540px;
+  display: grid;
+  grid-template-columns: 34px repeat(24, 1fr);
+  gap: 4px;
+  margin-top: 14px;
+  text-align: center;
+}
+.usageHeat span {
+  background: #007458;
+  border-radius: 3px;
+  min-height: 18px;
+}
+.usageHeat span:first-child {
+  background: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .usageRank i {
+    animation: usageGrow 0.45s ease-out;
+  }
+  @keyframes usageGrow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+.usageGrid {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(300px, 40%)), 1fr)
+  );
+}
+.dashboard .usageHeat small {
+  display: block;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: #456057;
+}

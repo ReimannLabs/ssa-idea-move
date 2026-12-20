@@ -46,3 +46,5 @@
 !owned.js
 !collision.js
 !renders.js
+!analytics.js
+!Analytics.jsx

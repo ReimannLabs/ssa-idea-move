@@ -92,7 +92,7 @@ After three idle seconds, autosave creates a private version. **Save** creates o
 
 ## Usage and policies
 
-Site settings reports 30 UTC days starting at installation. Public page loads and the admin route report visible time at 30-second intervals and when hidden. Counts include repeat loads and can miss blocked scripts or closed tabs. Request counts include API calls, assets and errors reaching the app. Storage measures the app data directory files and uploaded files, excluding snapshots and backups. Daily samples update hourly and on dashboard loads. No analytics cookies, visitor IDs, IPs, form text or query strings are stored by these metrics. Review /privacy and /terms with the school against actual hosting practices, consent, retention, exports and access.
+Site settings reports 30 UTC days starting at installation. Public page loads and the admin route report visible time at 30-second intervals and when hidden. Counts include repeat loads and can miss blocked scripts or closed tabs. Request counts include API calls, assets and errors reaching the app. Storage measures the app data directory files and uploaded files, excluding snapshots and backups. Daily samples update hourly and on dashboard loads. Usage estimates browsers with rotating random local storage keys (30 days, sessions renew after 30 minutes idle, skipped with GPC or DNT). Hashed keys and timing are separate from pages, accounts and surveys. Activity includes member sign-ins and editor time, room changes and aggregate sharing events. Only the coordinator can see reports. No IPs, form text or query strings are stored by these metrics. Review /privacy and /terms with the school against actual hosting practices, consent, retention, exports and access.
 
 ### Furniture placement
 

@@ -190,6 +190,34 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   const link = renders + "/" + links[0].id;
   await bob(link, undefined, 404, "DELETE");
   assert.equal((await alice(renders)).length, 2);
+  await bob("admin/usage", undefined, 403);
+  await guest("planner-activity", { event: "editing", seconds: 20 }, 401);
+  await alice("planner-activity", { event: "editing", seconds: 20 }, 204);
+  await alice("planner-activity", { event: "editing", seconds: 100 }, 400);
+  for (const session of ["b", "c"])
+    await guest(
+      "visit",
+      {
+        page: "/",
+        seconds: 0,
+        view: true,
+        device: "Phone",
+        visitor: "a".repeat(32),
+        session: session.repeat(32),
+      },
+      204,
+    );
+  const { analytics } = await admin("admin/usage");
+  assert.equal(analytics.events.share[0][1], 2);
+  assert.equal(analytics.editor.seconds, 20);
+  assert.equal(analytics.audience.visitors, 1);
+  assert.equal(analytics.audience.sessions, 2);
+  assert.equal(analytics.audience.returning, 1);
+  assert.equal(analytics.events.device[0][1], 2);
+  assert.equal(analytics.events.copy[0][1], 1);
+  assert.ok(analytics.accounts.find((a) => a.username === "alice").lastLogin);
+  assert.ok(analytics.proposals.plans);
+  assert.ok(!JSON.stringify(analytics).includes("a".repeat(32)));
   await admin(accounts, { id, action: "publisher", enabled: false });
   await alice(link, undefined, 204, "DELETE");
   assert.equal((await alice(renders)).length, 1);
