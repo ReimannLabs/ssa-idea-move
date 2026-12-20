@@ -214,15 +214,28 @@ export function mount(
     return m;
   }
   const overlays = [];
-  function slab(points, color, custom) {
+  function shapeOf(points, cuts = []) {
     const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)));
+    for (const { x, y, w, h } of cuts)
+      shape.holes.push(
+        new T.Path([
+          new T.Vector2(x, -y),
+          new T.Vector2(x, -y - h),
+          new T.Vector2(x + w, -y - h),
+          new T.Vector2(x + w, -y),
+        ]),
+      );
+    return shape;
+  }
+  function slab(points, color, custom, cuts, lower = false) {
+    const shape = shapeOf(points, cuts);
     const geo = new T.ExtrudeGeometry(shape, {
       depth: 1.22,
       bevelEnabled: false,
     })
       .rotateX(-Math.PI / 2)
       .translate(0, -1.22, 0);
-    if (editor) {
+    if (editor && !lower) {
       const overlay = new T.Mesh(
         new T.ShapeGeometry(shape).rotateX(-Math.PI / 2),
         new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
@@ -236,12 +249,73 @@ export function mount(
     surface(floor, "floor", custom);
     return floor;
   }
+  function railings(cuts, y) {
+    if (!cuts?.length) return;
+    const rails = [];
+    for (const { x, y: z, w, h } of cuts) {
+      for (const [a, b, u, v, len] of [
+        [x, z, 1, 0, w],
+        [x + w, z, 0, 1, h],
+        [x + w, z + h, -1, 0, w],
+        [x, z + h, 0, -1, h],
+      ]) {
+        for (const height of [0.25, 1.75, 3.5])
+          rails.push(
+            new T.BoxGeometry(u ? len : 0.12, 0.12, v ? len : 0.12).translate(
+              a + (u * len) / 2,
+              y + height,
+              b + (v * len) / 2,
+            ),
+          );
+        const n = Math.ceil(len / 4);
+        for (let i = 0; i < n; i++)
+          rails.push(
+            new T.BoxGeometry(0.14, 3.5, 0.14).translate(
+              a + (u * len * i) / n,
+              y + 1.75,
+              b + (v * len * i) / n,
+            ),
+          );
+      }
+    }
+    mesh(mergeGeometries(rails), 0x304941);
+    rails.forEach((g) => g.dispose());
+  }
+  // Retain the slabs and partitions below the opening at their actual elevations.
+  let below = data.below,
+    drop = 0;
+  while (below) {
+    drop += 10.3;
+    for (const [id, , , points] of below.rooms) {
+      const style = below.styles[id];
+      slab(
+        points,
+        tones[style.floor],
+        style.floor,
+        style.cutouts,
+        true,
+      ).position.y = -drop;
+      railings(style.cutouts, -drop);
+    }
+    const lowerWalls = below.segments
+      .filter((s) => s.type === "wall")
+      .map((s) =>
+        new T.BoxGeometry(s.l, 9, 0.65)
+          .rotateY(-Math.atan2(s.v, s.u))
+          .translate(s.x + (s.u * s.l) / 2, 4.5 - drop, s.z + (s.v * s.l) / 2),
+      );
+    if (lowerWalls.length) {
+      mesh(mergeGeometries(lowerWalls), 0xdedbd3);
+      lowerWalls.forEach((g) => g.dispose());
+    }
+    below = below.below;
+  }
   if (data.experimental) {
     const site = mesh(
       new T.BoxGeometry(data.width + 8, 0.35, data.depth + 6),
       ground[data.site],
     );
-    site.position.set(data.width / 2, -0.21, data.depth / 2);
+    site.position.set(data.width / 2, -0.21 - drop, data.depth / 2);
   }
   if (data.hall?.length) slab(data.hall, 0xd9c6a5);
   for (const [id, , [x, z], points] of data.rooms) {
@@ -249,16 +323,20 @@ export function mount(
       points,
       tones[data.styles?.[id]?.floor] || 0xadd4ca,
       data.styles?.[id]?.floor,
+      data.styles?.[id]?.cutouts,
     );
+    railings(data.styles?.[id]?.cutouts, data.styles?.[id]?.elevation || 0);
     if (data.stories) {
       const elevation = data.styles[id].elevation;
       floors[id].position.y = elevation;
-      const [[x0, z0], , [x1, z1]] = points;
       const roof = mesh(
-        new T.BoxGeometry(x1 - x0 + 0.72, 0.32, z1 - z0 + 0.72),
+        new T.ExtrudeGeometry(shapeOf(points), {
+          depth: 0.32,
+          bevelEnabled: false,
+        }).rotateX(-Math.PI / 2),
         0x465b60,
       );
-      roof.position.set(x, elevation + 9.15, z);
+      roof.position.y = elevation + 9.06;
     }
     const badge = document.createElement("span");
     badge.className = "roomTag";

@@ -1,4 +1,4 @@
-import { buildLevel, ground, floors } from "./campus.js";
+import { floorPlan, ground, floors } from "./campus.js";
 import { catalog } from "./furniture.js";
 import { usePlan, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
@@ -44,6 +44,7 @@ export function layout(data) {
   const vertices = data.rooms.flatMap((r) => r[3]);
   return {
     ...data,
+    below: data.below ? layout(data.below) : undefined,
     segments,
     width: Math.max(...vertices.map((p) => p[0])) + (data.experimental ? 6 : 0),
     depth: Math.max(...vertices.map((p) => p[1])) + (data.experimental ? 6 : 0),
@@ -193,6 +194,24 @@ function Plan({ data, active, select, state, readOnly }) {
             />
           ),
       )}
+      {data.cutouts?.map(({ x, y, w, h }, i) => (
+        <g key={i} pointerEvents="none">
+          <rect
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            fill="#e5f1f4"
+            stroke="#183e39"
+            strokeWidth=".32"
+          />
+          <path
+            d={`M${x} ${y}l${w} ${h}m0 -${h}l-${w} ${h}`}
+            stroke="#5d8186"
+            strokeWidth=".13"
+          />
+        </g>
+      ))}
       <Symbols state={state} data={data} readOnly={readOnly} />
       <g transform="translate(1 17)" fontSize="1.45">
         <path
@@ -232,7 +251,7 @@ export function Space({ shared, onClose, user, internal = false, building }) {
       state.switchFloor(next);
       select("");
       go(next);
-      set(layout(buildLevel(building.levels[next])));
+      set(layout(floorPlan(building.levels, next)));
     };
   }
 
@@ -247,7 +266,7 @@ export function Space({ shared, onClose, user, internal = false, building }) {
       return;
     }
     if (building) {
-      set(layout(buildLevel(building.levels[0])));
+      set(layout(floorPlan(building.levels, 0)));
       return;
     }
     fetch("/api/admin/space")

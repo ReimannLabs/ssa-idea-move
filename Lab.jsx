@@ -1,8 +1,16 @@
+import { Fa } from "./Icons.jsx";
 import React, { useState, useRef, useEffect } from "react";
 import { Space } from "./Space.jsx";
 import { Projects } from "./Members.jsx";
 import {
   buildLevel,
+  validateBuilding,
+  floorPlan,
+  contains,
+  corners,
+  sides,
+  mergeRooms,
+  pieces,
   buildingShell,
   floors,
   ground,
@@ -48,7 +56,8 @@ const sample = {
 };
 function Drawing({
   level,
-  selected,
+  selection = [],
+  cut = -1,
   draft,
   events = {},
   id = "grid",
@@ -77,21 +86,18 @@ function Drawing({
       <rect width={width} height={height} fill={"url(#" + id + ")"} />
       {rooms.map((r, i) => (
         <g key={i}>
-          <rect
-            x={r.x}
-            y={r.y}
-            width={Math.max(0, r.w)}
-            height={Math.max(0, r.h)}
+          <polygon
+            points={corners(r).join(" ")}
             fill={floors[r.floor]}
-            stroke={i === selected ? "#00855e" : "#244a44"}
-            strokeWidth={selected === i ? 0.65 : 0.39}
+            stroke={selection.includes(i) ? "#00855e" : "#244a44"}
+            strokeWidth={selection.includes(i) ? 0.65 : 0.39}
             strokeDasharray={r.wall === "plaster" ? "1 .15" : undefined}
           />
           <svg
-            x={r.x}
-            y={r.y}
-            width={Math.max(0, r.w)}
-            height={Math.max(0, r.h)}
+            x={pieces(r)[0].x}
+            y={pieces(r)[0].y}
+            width={Math.max(0, pieces(r)[0].w)}
+            height={Math.max(0, pieces(r)[0].h)}
           >
             <text
               x="50%"
@@ -129,7 +135,13 @@ function Drawing({
               {o.type === "door" && (
                 <path
                   transform={
-                    "translate(" + x + " " + y + ") rotate(" + o.edge * 90 + ")"
+                    "translate(" +
+                    x +
+                    " " +
+                    y +
+                    ") rotate(" +
+                    sides(r)[o.edge].direction * 90 +
+                    ")"
                   }
                   d={`M0 0V${o.width}A${o.width} ${o.width} 0 0 0 ${o.width} 0`}
                   stroke="#30504a"
@@ -141,6 +153,22 @@ function Drawing({
           );
         }),
       )}
+      {level.cutouts?.map(({ x, y, w, h }, i) => (
+        <g key={i} stroke={cut === i ? "#00855e" : "#254756"}>
+          <rect
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            fill="#f6fbff"
+            strokeWidth={cut === i ? 0.65 : 0.35}
+          />
+          <path
+            d={`M${x} ${y}l${w} ${h}m0 -${h}l-${w} ${h}`}
+            strokeWidth=".15"
+          />
+        </g>
+      ))}
       {draft && (
         <rect
           {...draft}
@@ -158,29 +186,145 @@ function Builder({ seed, save, close, busy }) {
   const [name, title] = useState(seed?.name || ""),
     [levels, set] = useState(seed?.levels || [empty()]),
     [index, go] = useState(0),
-    [selected, pick] = useState(0),
     [tool, choose] = useState("Room"),
     [draft, draw] = useState(),
     [message, say] = useState(""),
     [preview, show] = useState(false);
+  const [selection, select] = useState(seed?.levels[0].rooms.length ? [0] : []),
+    [cut, setCut] = useState(-1),
+    [multi, toggle] = useState(false),
+    [panel, setPanel] = useState("");
+  const selected = selection.at(-1) ?? -1;
   const start = useRef(),
-    past = useRef([]);
+    past = useRef([]),
+    future = useRef([]);
   const level = levels[index],
-    { rooms } = level,
-    r = rooms[selected];
+    { rooms, cutouts = [] } = level,
+    r = rooms[selected],
+    opening = cutouts[cut];
+  function pick(i, extend = false) {
+    setCut(-1);
+    select(
+      i < 0
+        ? []
+        : extend
+          ? selection.includes(i)
+            ? selection.filter((j) => j !== i)
+            : [...selection, i]
+          : [i],
+    );
+  }
+  function pickCut(i) {
+    select([]);
+    setCut(i);
+  }
+  function snapshot() {
+    return [levels, index, selection, cut];
+  }
+  function travel(back) {
+    const from = back ? past : future,
+      to = back ? future : past;
+    if (!from.current.length) return;
+    to.current.push(snapshot());
+    const [old, i, ids, c] = from.current.pop();
+    set(old);
+    go(i);
+    select(ids);
+    setCut(c);
+    say("");
+  }
   function change(next) {
-    past.current.push([levels, index, selected]);
+    past.current.push(snapshot());
+    future.current = [];
     if (past.current.length > 80) past.current.shift();
     set(next);
     say("");
   }
+  function remove() {
+    if (opening) {
+      patch({ cutouts: cutouts.filter((_, i) => i !== cut) });
+      pick(-1);
+      return;
+    }
+    if (!selection.length) return;
+    patch({
+      rooms: rooms.filter((_, i) => !selection.includes(i)),
+      cutouts: cutouts.filter(
+        (c) => !selection.some((i) => contains(rooms[i], c.x, c.y)),
+      ),
+    });
+    pick(-1);
+  }
+  function merge() {
+    try {
+      const merged = mergeRooms(selection.map((i) => rooms[i]));
+      const first = Math.min(...selection);
+      const next = rooms.flatMap((q, i) =>
+        i === first ? [merged] : selection.includes(i) ? [] : [q],
+      );
+      buildLevel({ ...level, rooms: next }, levels[index - 1]);
+      patch({ rooms: next });
+      pick(first);
+      choose("Select");
+      toggle(false);
+    } catch (err) {
+      say(err.message);
+    }
+  }
+  function all() {
+    select(rooms.map((_, i) => i));
+    setCut(-1);
+    choose("Select");
+  }
+  function clear() {
+    pick(-1);
+    choose("Select");
+    toggle(false);
+    start.current = null;
+    draw(null);
+    setPanel("");
+  }
+  function submit() {
+    if (!name.trim()) {
+      say("Enter a building name.");
+      return;
+    }
+    check(() => save({ name, levels }));
+  }
+  useEffect(() => {
+    function key(e) {
+      if (preview) {
+        if (e.key === "Escape") show(false);
+        return;
+      }
+      if (
+        busy ||
+        e.target.closest("input,select,textarea,[contenteditable=true]")
+      )
+        return;
+      const cmd = e.metaKey || e.ctrlKey,
+        k = e.key.toLowerCase();
+      if (cmd && k === "a") all();
+      else if (cmd && k === "z") travel(!e.shiftKey);
+      else if (cmd && k === "y") travel(false);
+      else if (cmd && k === "s") submit();
+      else if (k === "escape") clear();
+      else if (k === "delete" || k === "backspace") remove();
+      else if (!cmd && !e.altKey && k === "m") merge();
+      else if (!cmd && !e.altKey && k === "v") choose("Select");
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
   function patch(values) {
     change(levels.map((l, i) => (i === index ? { ...l, ...values } : l)));
   }
   function update(values) {
     patch({
       rooms: rooms.map((item, i) =>
-        i === selected ? { ...item, ...values } : item,
+        selection.includes(i) ? { ...item, ...values } : item,
       ),
     });
   }
@@ -205,38 +349,38 @@ function Builder({ seed, save, close, busy }) {
       if (e.button !== 0) return;
       say("");
       const [x, y] = position(e);
-      if (tool === "Room" || tool === "Hallway") {
+      const extend = multi || e.shiftKey || e.metaKey || e.ctrlKey;
+      if (tool === "Select" || extend) {
+        const c = cutouts.findIndex((c) => contains(c, x, y));
+        if (c >= 0) pickCut(c);
+        else
+          pick(
+            rooms.findIndex((r) => contains(r, x, y)),
+            extend,
+          );
+        return;
+      }
+      if (["Room", "Hallway", "Cutout"].includes(tool)) {
         start.current = [x, y];
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
-      if (tool === "Select") {
-        pick(
-          rooms.findIndex(
-            (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h,
-          ),
-        );
-        return;
-      }
       const width = tool === "Door" ? 3 : 5;
       for (const [i, item] of rooms.entries()) {
-        const { x: a, y: b, w, h } = item;
-        const edge = [
-          Math.abs(y - b),
-          Math.abs(x - a - w),
-          Math.abs(y - b - h),
-          Math.abs(x - a),
-        ].findIndex(
-          (dist, k) =>
-            dist <= 1 && (k % 2 ? y >= b && y <= b + h : x >= a && x <= a + w),
-        );
-        if (edge < 0) continue;
-        const length = edge % 2 ? h : w;
+        const wall = sides(item).find((s) => {
+          const along = (x - s.x) * s.u + (y - s.y) * s.v;
+          return (
+            Math.abs((x - s.x) * s.v - (y - s.y) * s.u) <= 1 &&
+            along >= 0 &&
+            along <= s.length
+          );
+        });
+        if (!wall) continue;
         const opening = {
-          edge,
+          edge: wall.edge,
           start: clamp(
-            [x - a, y - b, a + w - x, b + h - y][edge] - width / 2,
-            length - width,
+            (x - wall.x) * wall.u + (y - wall.y) * wall.v - width / 2,
+            wall.length - width,
           ),
           width,
           type: tool === "Door" ? "door" : "glass",
@@ -245,7 +389,7 @@ function Builder({ seed, save, close, busy }) {
           j === i ? { ...q, openings: [...q.openings, opening] } : q,
         );
         try {
-          buildLevel({ ...level, rooms: next });
+          buildLevel({ ...level, rooms: next }, levels[index - 1]);
           patch({ rooms: next });
           pick(i);
         } catch (err) {
@@ -267,12 +411,23 @@ function Builder({ seed, save, close, busy }) {
       const { x, y, width, height } = rect(e);
       start.current = null;
       draw(null);
+      if (tool === "Cutout") {
+        const next = [...cutouts, { x, y, w: width, h: height }];
+        try {
+          buildLevel({ ...level, cutouts: next }, levels[index - 1]);
+          patch({ cutouts: next });
+          pickCut(cutouts.length);
+        } catch (err) {
+          say(err.message);
+        }
+        return;
+      }
       const next = [
         ...rooms,
         room(tool + " " + letter(rooms.length), x, y, width, height),
       ];
       try {
-        buildLevel({ ...level, rooms: next });
+        buildLevel({ ...level, rooms: next }, levels[index - 1]);
         patch({ rooms: next });
         pick(rooms.length);
       } catch (err) {
@@ -282,7 +437,7 @@ function Builder({ seed, save, close, busy }) {
   };
   function check(fn) {
     try {
-      levels.forEach(buildLevel);
+      validateBuilding(levels);
       say("");
       fn();
     } catch (err) {
@@ -291,7 +446,8 @@ function Builder({ seed, save, close, busy }) {
   }
   function switchTo(i) {
     go(i);
-    pick(0);
+    if (!i && tool === "Cutout") choose("Select");
+    pick(-1);
     say("");
   }
   function options(label, items, value, fn) {
@@ -309,7 +465,7 @@ function Builder({ seed, save, close, busy }) {
     );
   }
   return (
-    <div className="labBuilder">
+    <div className="labBuilder" data-panel={panel}>
       <header>
         <button
           className="outline"
@@ -318,6 +474,12 @@ function Builder({ seed, save, close, busy }) {
           }}
         >
           ← Library
+        </button>
+        <button
+          className="outline labMobile"
+          onClick={() => setPanel(panel === "tools" ? "" : "tools")}
+        >
+          Tools
         </button>
         <input
           aria-label="Building name"
@@ -329,52 +491,140 @@ function Builder({ seed, save, close, busy }) {
         <button
           className="outline"
           disabled={!past.current.length}
-          onClick={() => {
-            const [old, i, s] = past.current.pop();
-            set(old);
-            go(i);
-            pick(s);
-            say("");
-          }}
+          onClick={() => travel(true)}
+          aria-label="Undo"
         >
-          Undo
+          <Fa name="rotate-left" />
+        </button>
+        <button
+          className="outline"
+          aria-label="Redo"
+          disabled={!future.current.length}
+          onClick={() => travel(false)}
+        >
+          <Fa name="rotate-right" />
+        </button>
+        <button
+          className="outline labMobile"
+          onClick={() => setPanel(panel === "props" ? "" : "props")}
+        >
+          Properties
         </button>
         <button className="outline" onClick={() => check(() => show("all"))}>
           3D preview
         </button>
-        <button
-          disabled={busy || !name.trim()}
-          onClick={() => check(() => save({ name, levels }))}
-        >
+        <button disabled={busy || !name.trim()} onClick={submit}>
           Save to library
         </button>
       </header>
       <div className="labStudio">
-        <main>
-          <div className="labTools">
-            {["Select", "Room", "Hallway", "Door", "Window"].map((t) => (
+        <aside className="labPalette">
+          <h3>Drawing tools</h3>
+          <div className="labChoices">
+            {Object.entries({
+              Select: "arrow-pointer",
+              Room: "draw-polygon",
+              Hallway: "road",
+              Door: "door-open",
+              Window: "table-columns",
+              Cutout: "border-none",
+            }).map(([t, icon]) => (
               <button
                 key={t}
+                disabled={t === "Cutout" && !index}
+                title={t === "Cutout" && !index ? "Available above Floor 1" : t}
                 aria-pressed={tool === t}
-                className={tool === t ? "" : "outline"}
-                onClick={() => choose(t)}
+                onClick={() => {
+                  choose(t);
+                  toggle(false);
+                  say("");
+                  setPanel("");
+                }}
               >
+                <Fa name={icon} />
                 {t}
               </button>
             ))}
           </div>
-          <Drawing {...{ level, draft, events, selected }} />
+          <button
+            className="outline"
+            aria-pressed={multi}
+            onClick={() => {
+              choose("Select");
+              toggle(!multi);
+            }}
+          >
+            <Fa name="object-group" /> Multi-select
+          </button>
+          <h3>
+            Spaces <small>{rooms.length}</small>
+          </h3>
+          <div className="labTree">
+            {rooms.map((q, i) => (
+              <button
+                key={i}
+                aria-pressed={selection.includes(i)}
+                onClick={(e) => {
+                  choose("Select");
+                  pick(i, multi || e.shiftKey || e.metaKey || e.ctrlKey);
+                }}
+              >
+                <i style={{ background: floors[q.floor] }} />
+                {q.name || letter(i)}
+              </button>
+            ))}
+            {cutouts.map((c, i) => (
+              <button
+                key={"c" + i}
+                aria-pressed={cut === i}
+                onClick={() => {
+                  choose("Select");
+                  pickCut(i);
+                }}
+              >
+                <Fa name="border-none" />
+                Cutout {i + 1}
+              </button>
+            ))}
+          </div>
+          {!rooms.length && <p>Drag on the grid to draw your first room.</p>}
+          <details>
+            <summary>Keyboard shortcuts</summary>
+            <p>
+              V · Select
+              <br />
+              Shift + click · Multi-select
+              <br />⌘ / Ctrl A · Select all
+              <br />M · Merge rooms
+              <br />
+              Delete / Backspace · Remove
+              <br />
+              Esc · Clear selection
+              <br />⌘ / Ctrl Z · Undo
+              <br />⌘ / Ctrl Shift Z · Redo
+              <br />⌘ / Ctrl S · Save
+            </p>
+          </details>
+        </aside>
+        <main>
+          <div className="labContext">
+            <strong>Floor {index + 1}</strong>
+            <span>{tool} · 1 ft snap</span>
+            <span>120 × 80 ft</span>
+          </div>
+          <Drawing {...{ level, draft, events, selection, cut }} />
           <div className="labHint">
             {message ? (
               <strong role="alert">{message}</strong>
             ) : tool === "Select" ? (
-              "Select a space to edit its dimensions."
+              "Shift-click to select multiple spaces."
+            ) : tool === "Cutout" ? (
+              "Drag over a room below. Leave 1 ft clear for railings."
             ) : tool === "Room" || tool === "Hallway" ? (
-              "Drag to draw · 1 ft snap · 5 ft grid"
+              "Drag to draw · Each grid square is 5 × 5 ft"
             ) : (
-              "Click a wall to place a " + tool.toLowerCase()
+              "Click a wall to add a " + tool.toLowerCase() + "."
             )}
-            <span>120 × 80 ft</span>
           </div>
           <div className="labTools">
             {levels.map((_, i) => (
@@ -403,7 +653,10 @@ function Builder({ seed, save, close, busy }) {
               <button
                 className="outline"
                 onClick={() => {
-                  change(levels.filter((_, i) => i !== index));
+                  const remaining = levels.filter((_, i) => i !== index);
+                  if (index === 0)
+                    remaining[0] = { ...remaining[0], cutouts: [] };
+                  change(remaining);
                   switchTo(0);
                 }}
               >
@@ -412,8 +665,55 @@ function Builder({ seed, save, close, busy }) {
             )}
           </div>
         </main>
-        <aside>
-          <h3>Floor {index + 1}</h3>
+        <aside className="labProperties">
+          <h3>Properties</h3>
+          {opening && (
+            <>
+              <b>Cutout {cut + 1} · Auto railings</b>
+              <div className="labDimensions">
+                {Object.entries({
+                  x: "Left",
+                  y: "Top",
+                  w: "Width",
+                  h: "Depth",
+                }).map(([k, t]) => (
+                  <label key={k}>
+                    {t} (ft)
+                    <input
+                      type="number"
+                      min={0}
+                      value={opening[k]}
+                      onChange={(e) =>
+                        patch({
+                          cutouts: cutouts.map((v, j) =>
+                            j === cut
+                              ? { ...v, [k]: clamp(+e.target.value, 120) }
+                              : v,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <button className="outline" onClick={remove}>
+                Remove cutout
+              </button>
+            </>
+          )}
+          {selection.length > 1 && (
+            <>
+              <strong>{selection.length} spaces selected</strong>
+              <p>
+                Keep the first space’s name and finishes. Remove shared walls
+                and their openings.
+              </p>
+              <button onClick={merge}>Merge rooms</button>
+              <button className="outline" onClick={remove}>
+                Delete selected
+              </button>
+            </>
+          )}
           {options(
             "Exterior",
             Object.fromEntries(Object.keys(ground).map((k) => [k, k])),
@@ -431,19 +731,7 @@ function Builder({ seed, save, close, busy }) {
               Use starter layout
             </button>
           )}
-          {!!rooms.length &&
-            options(
-              "Space",
-              {
-                "-1": "Choose a space",
-                ...Object.fromEntries(
-                  rooms.map((v, i) => [i, letter(i) + " · " + v.name]),
-                ),
-              },
-              selected,
-              (v) => pick(+v),
-            )}
-          {r && (
+          {r && selection.length === 1 && (
             <>
               <label>
                 Name
@@ -453,27 +741,29 @@ function Builder({ seed, save, close, busy }) {
                   onChange={(e) => update({ name: e.target.value })}
                 />
               </label>
-              <div className="labDimensions">
-                {Object.entries({
-                  x: "Left",
-                  y: "Top",
-                  w: "Width",
-                  h: "Depth",
-                }).map(([k, t]) => (
-                  <label key={k}>
-                    {t} (ft)
-                    <input
-                      type="number"
-                      min={["w", "h"].includes(k) ? 4 : 0}
-                      max={120}
-                      value={r[k]}
-                      onChange={(e) =>
-                        update({ [k]: clamp(+e.target.value, 120) })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
+              {!r.parts && (
+                <div className="labDimensions">
+                  {Object.entries({
+                    x: "Left",
+                    y: "Top",
+                    w: "Width",
+                    h: "Depth",
+                  }).map(([k, t]) => (
+                    <label key={k}>
+                      {t} (ft)
+                      <input
+                        type="number"
+                        min={["w", "h"].includes(k) ? 4 : 0}
+                        max={120}
+                        value={r[k]}
+                        onChange={(e) =>
+                          update({ [k]: clamp(+e.target.value, 120) })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
               {options(
                 "Floor finish",
                 {
@@ -494,7 +784,11 @@ function Builder({ seed, save, close, busy }) {
                 <div key={i}>
                   <b>
                     {o.type === "door" ? "Door" : "Window"} ·{" "}
-                    {["North", "East", "South", "West"][o.edge]}
+                    {
+                      ["North", "East", "South", "West"][
+                        sides(r)[o.edge].direction
+                      ]
+                    }
                   </b>
                   <div className="labDimensions">
                     {["start", "width"].map((k) => (
@@ -527,13 +821,7 @@ function Builder({ seed, save, close, busy }) {
                   </button>
                 </div>
               ))}
-              <button
-                className="outline"
-                onClick={() => {
-                  patch({ rooms: rooms.filter((_, j) => j !== selected) });
-                  pick(0);
-                }}
-              >
+              <button className="outline" onClick={remove}>
                 Remove space
               </button>
             </>
@@ -567,7 +855,7 @@ function Builder({ seed, save, close, busy }) {
               layout:
                 preview === "all"
                   ? buildingShell(levels)
-                  : buildLevel(levels[preview - 1]),
+                  : floorPlan(levels, preview - 1),
               colors: {},
               objects: [],
             }}

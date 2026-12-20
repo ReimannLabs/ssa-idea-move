@@ -24,7 +24,7 @@ import {
   validOptions,
 } from "./furniture.js";
 import { Picture } from "./Studio.jsx";
-import { overlap, conflict } from "./collision.js";
+import { overlap, conflict, overCutout } from "./collision.js";
 import { inRoom, canLineUp, wallRow } from "./placement.js";
 import {
   capacity,
@@ -1104,7 +1104,11 @@ export function Editor({
       if (target && copies.some((p) => !inRoom(p, target[3]))) return false;
       if (
         state.prevent &&
-        (copies.some((copy) => objects.some((p) => overlap(copy, p))) ||
+        (copies.some(
+          (copy) =>
+            overCutout(copy, data.cutouts) ||
+            objects.some((p) => overlap(copy, p)),
+        ) ||
           conflict(copies))
       )
         return false;

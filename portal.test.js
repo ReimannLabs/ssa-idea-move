@@ -124,7 +124,26 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.mouse.up();
   await click("Window");
   await page.mouse.click(...(await gridPoint(16, 5)));
+  await click("Room");
+  await page.mouse.move(...(await gridPoint(35, 5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await gridPoint(55, 25)));
+  await page.mouse.up();
+  await page.keyboard.press("Control+a");
+  await click("Merge rooms");
   await click("Copy floor");
+  await click("Cutout");
+  await page.mouse.move(...(await gridPoint(10, 10)));
+  await page.mouse.down();
+  await page.mouse.move(...(await gridPoint(20, 20)));
+  await page.mouse.up();
+  await page.keyboard.press("Delete");
+  await page
+    .getByText("Remove cutout", { exact: true })
+    .waitFor({ state: "detached" });
+  await page.keyboard.press("Control+z");
+  await page.getByText("Remove cutout", { exact: true }).waitFor();
+
   await click("Save to library");
   await click("Designs");
   await click("New design");
@@ -139,6 +158,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   const getLab = async (path = "") =>
     (await page.request.get(base + "/api/admin/lab" + path)).json();
   const [building] = await getLab();
+  assert.equal(building.levels[0].rooms[0].w, 50);
+  assert.equal(building.levels[1].cutouts.length, 1);
   assert.equal(building.levels[0].rooms[0].openings[0].type, "glass");
   const labPath = "/" + building.id + "/designs";
   const [lastDesign] = await getLab(labPath);

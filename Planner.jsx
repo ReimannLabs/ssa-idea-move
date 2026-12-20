@@ -6,7 +6,7 @@ import {
   mountPoint,
 } from "./placement.js";
 import React, { useState, useEffect, useRef } from "react";
-import { conflict } from "./collision.js";
+import { conflict, overCutout } from "./collision.js";
 import { dimensions, parts } from "./furniture.js";
 async function request(path, body) {
   const res = await fetch(
@@ -181,7 +181,18 @@ export function usePlan(shared, data, active, building, floor = 0) {
       patch.objects &&
       patch.objects.length >= live.current.objects.length
     ) {
-      const hit = conflict(attach(patch).objects, live.current.objects);
+      const placed = attach(patch).objects;
+      if (
+        data?.cutouts?.length &&
+        placed.some(
+          (item, i) =>
+            item !== live.current.objects[i] && overCutout(item, data.cutouts),
+        )
+      ) {
+        block("Keep furniture clear of floor openings.");
+        return false;
+      }
+      const hit = conflict(placed, live.current.objects);
       if (hit) {
         block(
           "Overlap blocked · " +

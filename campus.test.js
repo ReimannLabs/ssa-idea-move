@@ -44,3 +44,52 @@ test("overlaps, oversized rooms, split openings and invalid styles are rejected"
     assert.throws(() => buildLevel(draft));
   }
 });
+
+import {
+  mergeRooms,
+  floorPlan,
+  validateBuilding,
+  corners,
+  contains,
+} from "./campus.js";
+import { overCutout } from "./collision.js";
+test("merging removes partitions, remaps windows and preserves concave footprints", () => {
+  const right = {
+    ...room,
+    x: 20,
+    h: 10,
+    openings: [{ type: "glass", edge: 0, start: 2, width: 5 }],
+  };
+  const left = {
+    ...room,
+    openings: [{ edge: 1, start: 2, width: 3, type: "door" }],
+  };
+  const merged = mergeRooms([left, right]);
+  assert.equal(corners(merged).length, 6);
+  assert.equal(contains(merged, 25, 12), false);
+  const plan = buildLevel({ site: "Lawn", rooms: [merged] });
+  assert.deepEqual(plan.rooms[0][4], [[0, 22, 5, "glass"]]);
+  assert.throws(() => mergeRooms([left, { ...right, x: 25 }]), /sharing walls/);
+  assert.equal(mergeRooms([left, { ...right, h: 15 }]).w, 40);
+});
+test("openings require an upper floor and clearance, and stack through multiple levels", () => {
+  const base = { site: "Lawn", rooms: [room] },
+    cut = { x: 6, y: 4, w: 8, h: 7 },
+    level = { ...base, cutouts: [cut] };
+  assert.throws(() => validateBuilding([level]), /below/);
+  assert.throws(
+    () => validateBuilding([base, { ...level, cutouts: [{ ...cut, x: 0 }] }]),
+    /1 ft/,
+  );
+  assert.throws(
+    () => validateBuilding([base, { ...level, cutouts: [cut, cut] }]),
+    /1 ft/,
+  );
+  const plan = floorPlan([base, level, level], 2);
+  assert.deepEqual(plan.below.styles.A.cutouts, [cut]);
+  assert.deepEqual(plan.below.below.cutouts, []);
+  assert.equal(contains(cut, ...plan.rooms[0][2]), false);
+  const seat = { kind: "seat", x: 10, z: 6, angle: 0, color: "#111111" };
+  assert.ok(overCutout(seat, [cut]));
+  assert.ok(!overCutout({ ...seat, x: 2 }, [cut]));
+});

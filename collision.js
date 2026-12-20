@@ -78,3 +78,21 @@ export function conflict(items, prior = []) {
         return [j, i];
     }
 }
+
+// Treat the opening and perimeter railing as unavailable floor space.
+export function overCutout(item, cutouts) {
+  if (!cutouts?.length) return false;
+  return cutouts.some(({ x, y, w, h }) => {
+    const opening = {
+      x: x + w / 2,
+      z: y + h / 2,
+      y: -1,
+      top: 3.6,
+      axes: [
+        [1, 0, w / 2 + 0.07],
+        [0, 1, h / 2 + 0.07],
+      ],
+    };
+    return solids(item).pieces.some((piece) => intersects(piece, opening));
+  });
+}

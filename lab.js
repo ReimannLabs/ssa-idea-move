@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { buildLevel } from "./campus.js";
+import { validateBuilding } from "./campus.js";
 import { catalog, validOptions, screenIds } from "./furniture.js";
 export function installLab(app, db) {
   // Mounted after the coordinator guard. Never join the publishing or community tables.
@@ -31,7 +31,7 @@ export function installLab(app, db) {
     )
       return bad(res, "Name the building and add 1–10 floors.");
     try {
-      levels.forEach(buildLevel);
+      validateBuilding(levels);
     } catch {
       return bad(res, "Check floor dimensions and openings.");
     }

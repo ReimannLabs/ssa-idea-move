@@ -144,3 +144,12 @@ Sign in as coordinator and open **Floorplans → Floorplan (Experimental)** or `
 5. Use **Edit a copy** for structural revisions. Existing designs retain their layout. Remove design projects before deleting a building.
 
 The library uses separate SQLite tables in the existing app data volume. It has no member or public proposal routes. A render image becomes public only if the coordinator explicitly shares its link. The planning model does not evaluate structural support, accessibility or code compliance.
+
+### Building creator controls
+
+The left sidebar holds drawing tools and the space list. Select a space or cutout to change its properties on the right. On small screens, open **Tools** or **Properties** from the toolbar.
+
+- Use **V** for Select. Shift-click to add or remove spaces, or use **Multi-select**. Ctrl/⌘ A selects every space on the current floor.
+- Press **M** to merge connected spaces. The first selection supplies the name and finishes. The outer shape and exterior openings remain. Shared partitions disappear. L-shaped rooms are supported. Enclosed gaps and disconnected spaces cannot merge.
+- Use Delete or Backspace to remove a selection, Escape to clear it, Ctrl/⌘ Z to undo and Ctrl/⌘ Shift Z to redo. Ctrl/⌘ S saves to the library.
+- Choose **Cutout** above the ground floor. Drag a rectangle at least 2 × 2 ft over one room below. Leave 1 ft of clearance from walls and other cutouts. The 3D view adds railings. Align cutouts on successive floors to create a taller opening. Preview the upper floor to look down through it.
