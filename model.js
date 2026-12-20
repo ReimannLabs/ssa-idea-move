@@ -1,4 +1,9 @@
-import { ground, floors as tones, walls as paints } from "./campus.js";
+import {
+  doorLeaves,
+  ground,
+  floors as tones,
+  walls as paints,
+} from "./campus.js";
 import { parts, screens, tv } from "./furniture.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -352,8 +357,9 @@ export function mount(
     pending = [];
   for (const [
     index,
-    { x, z, u, v, l, type, room, key },
+    { x, z, u, v, l, type, room, key, door },
   ] of data.segments.entries()) {
+    if (door?.mirror || type === "passage") continue;
     const elevation = data.styles?.[room]?.elevation || 0;
     function box(
       color,
@@ -412,8 +418,35 @@ export function mount(
       if (type === "door") {
         box(0xf6f1e5, 7, 2, 0.65);
         if (data.experimental) {
-          box(oak, 0, 7, 0.14, l - 0.12);
-          box(0xe8b45c, 3, 0.2, 0.28, 0.28, l - 0.4);
+          for (const { at, span, side, depth, sliding, glazed } of doorLeaves(
+            l,
+            door,
+          )) {
+            const along = at + side * 0.16;
+            function panel(color, y, h, start, end, thick = 0.14) {
+              const center = (start + end) / 2;
+              if (sliding)
+                box(
+                  color,
+                  y,
+                  h,
+                  thick,
+                  end - start,
+                  along - side * center,
+                  0.44,
+                );
+              else box(color, y, h, end - start, thick, along, depth * center);
+            }
+            const end = span - 0.2;
+            panel(oak, 0, glazed ? 1 : 6.92, 0, end);
+            if (glazed) {
+              panel(oak, 6.6, 0.32, 0, end);
+              panel(oak, 1, 5.6, 0, 0.15);
+              panel(oak, 1, 5.6, end - 0.15, end);
+              panel(0x96ccdc, 1, 5.6, 0.15, end - 0.15, 0.055);
+            }
+            panel(0xe8b45c, 3, 0.24, end - 0.36, end - 0.24, 0.32);
+          }
         } else {
           box(oak, 0, 7, 3.1, 0.16, 0.15, -1.55);
           box(0xe8b45c, 3, 0.22, 0.22, 0.36, 0.16, -2.75);

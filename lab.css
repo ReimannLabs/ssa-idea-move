@@ -333,3 +333,18 @@ body:has(.labBuilder) {
     gap: 6px;
   }
 }
+.labProperties .wallDistances {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #47645b;
+  text-transform: capitalize;
+}
+.labProperties input[type="range"] {
+  padding: 0;
+  accent-color: #006344;
+}
+.labProperties:has(.wallDistances) {
+  gap: 10px;
+}

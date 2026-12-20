@@ -1,4 +1,4 @@
-import { floorPlan, ground, floors } from "./campus.js";
+import { doorLeaves, floorPlan, ground, floors } from "./campus.js";
 import { catalog } from "./furniture.js";
 import { usePlan, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
@@ -16,7 +16,7 @@ export function layout(data) {
         u = (a - x) / length,
         v = (b - z) / length;
       let from = 0;
-      function add(to, type = "wall") {
+      function add(to, type = "wall", door) {
         if (to > from)
           segments.push({
             x: x + u * from,
@@ -30,13 +30,14 @@ export function layout(data) {
             room: id,
             key: type === "wall" ? id + "-" + ++n : id,
             type,
+            door,
           });
         from = to;
       }
-      for (const [i, start, width, type = "glass"] of holes)
+      for (const [i, start, width, type = "glass", door] of holes)
         if (i === edge) {
           add(start);
-          add(start + width, type);
+          add(start + width, type, door);
         }
       add(length);
     });
@@ -49,6 +50,40 @@ export function layout(data) {
     width: Math.max(...vertices.map((p) => p[0])) + (data.experimental ? 6 : 0),
     depth: Math.max(...vertices.map((p) => p[1])) + (data.experimental ? 6 : 0),
   };
+}
+export function DoorSymbol({ width, door }) {
+  return doorLeaves(width, door).map(
+    ({ at, span, side, depth, sliding, glazed }) => (
+      <g
+        key={at}
+        transform={`translate(${at} 0) scale(${side} ${depth})`}
+        fill="none"
+        strokeWidth=".17"
+      >
+        {sliding ? (
+          <>
+            <path stroke="#18788d" strokeWidth=".32" d={`M0 .4h${span}`} />
+            <path d={`M${span * 0.8} 1H.3l.45 -.35M.3 1l.45 .35`} />
+          </>
+        ) : (
+          <>
+            <path
+              d={`M0 ${span}A${span} ${span} 0 0 0 ${span} 0`}
+              strokeWidth=".105"
+            />
+            <path d={`M0 0V${span}`} strokeWidth=".26" />
+            {glazed && (
+              <path
+                stroke="#39c5da"
+                strokeWidth=".15"
+                d={`M0 .3V${span - 0.3}`}
+              />
+            )}
+          </>
+        )}
+      </g>
+    ),
+  );
 }
 function Plan({ data, active, select, state, readOnly }) {
   const room = data.rooms.find((r) => r[0] === active);
@@ -147,7 +182,10 @@ function Plan({ data, active, select, state, readOnly }) {
         </g>
       )}
       {data.segments.map(
-        ({ x, z, u, v, l, type, key, room, startCorner, endCorner }, i) => (
+        (
+          { x, z, u, v, l, type, door, key, room, startCorner, endCorner },
+          i,
+        ) => (
           <g
             key={i}
             transform={`translate(${x} ${z}) rotate(${(Math.atan2(v, u) * 180) / Math.PI})`}
@@ -161,6 +199,9 @@ function Plan({ data, active, select, state, readOnly }) {
                 strokeWidth=".66"
                 d={`M${startCorner ? -0.33 : 0} 0H${l + (endCorner ? 0.33 : 0)}`}
               />
+            ) : type === "passage" || door?.mirror ? null : type === "door" &&
+              data.experimental ? (
+              <DoorSymbol width={l} door={door} />
             ) : type === "door" ? (
               <>
                 <path strokeWidth=".24" d={"M0 0V-" + l} />
@@ -179,7 +220,8 @@ function Plan({ data, active, select, state, readOnly }) {
       {/* Draw the inward half last so a shared wall shows both room finishes. */}
       {data.segments.map(
         ({ x, z, u, v, l, type, key, room }, i) =>
-          type !== "door" && (
+          type !== "door" &&
+          type !== "passage" && (
             <path
               key={i}
               pointerEvents="none"

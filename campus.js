@@ -92,6 +92,52 @@ export function line(room, edge, start = 0, length = 0) {
     y + (start + length) * v,
   ];
 }
+export const doorStyles = {
+  solid: "Solid wood",
+  glazed: "Glass panel",
+  double: "Double wood",
+  doubleGlass: "Double glass",
+  sliding: "Sliding glass",
+};
+export const alignments = {
+  manual: "Custom offset",
+  start: "Wall start",
+  quarter: "¼ point",
+  center: "Center",
+  threeQuarter: "¾ point",
+  end: "Wall end",
+};
+export function positionOpening(o, length) {
+  const spare = Math.max(0, length - o.width);
+  const anchor = {
+    start: 0,
+    quarter: 0.25,
+    center: 0.5,
+    threeQuarter: 0.75,
+    end: 1,
+  }[o.align];
+  if (typeof anchor !== "number") return o;
+  return {
+    ...o,
+    start: Math.min(spare, Math.max(0, length * anchor - o.width / 2)),
+  };
+}
+// Local x follows the wall clockwise. Positive depth points into the source room.
+export function doorLeaves(
+  width,
+  { style = "solid", hinge = "start", swing = "in" } = {},
+) {
+  const paired = style === "double" || style === "doubleGlass";
+  const span = paired ? width / 2 : width;
+  return (paired ? [0, width] : [hinge === "end" ? width : 0]).map((at) => ({
+    at,
+    span,
+    side: at === 0 ? 1 : -1,
+    depth: swing === "out" ? -1 : 1,
+    sliding: style === "sliding",
+    glazed: ["glazed", "doubleGlass", "sliding"].includes(style),
+  }));
+}
 export function mergeRooms(rooms) {
   if (rooms.length < 2) throw Error("Select two or more adjoining spaces.");
   const parts = rooms.flatMap(pieces).map(({ x, y, w, h }) => ({ x, y, w, h }));
@@ -115,7 +161,7 @@ export function mergeRooms(rooms) {
           start >= 0 &&
           start + o.width <= s.length
         )
-          merged.openings.push({ ...o, edge: s.edge, start });
+          merged.openings.push({ ...o, edge: s.edge, start, align: "manual" });
       }
     }
   return merged;
@@ -203,18 +249,40 @@ export function buildLevel(level, below = null) {
     styles[letter(parent)].cutouts.push(c);
   });
   rooms.forEach((r, i) => {
-    for (const { edge, start, width, type } of r.openings) {
+    for (const o of r.openings) {
+      const {
+        edge,
+        start,
+        width,
+        type,
+        style = "solid",
+        swing = "in",
+        hinge = "start",
+        align = "manual",
+      } = o;
       const s = outlines[i][edge];
       if (
         !s ||
-        ![edge, start, width].every(Number.isInteger) ||
+        !Number.isInteger(edge) ||
+        ![start, width].every(
+          (n) => Number.isFinite(n) && Number.isInteger(n * 8),
+        ) ||
+        !Object.hasOwn(alignments, align) ||
+        positionOpening(o, s.length).start !== start ||
+        !Object.hasOwn(doorStyles, style) ||
+        !["in", "out"].includes(swing) ||
+        !["start", "end"].includes(hinge) ||
         width < 2 ||
         start < 0 ||
         start + width > s.length ||
-        !["door", "glass"].includes(type)
+        !["door", "glass", "passage"].includes(type)
       )
         throw Error("Fit each door or window within its wall.");
-      holes[i].push([edge, start, width, type]);
+      holes[i].push(
+        type === "door"
+          ? [edge, start, width, type, { style, swing, hinge }]
+          : [edge, start, width, type],
+      );
       const [, , a, b] = line(r, edge, start, width);
       outlines.forEach((list, j) => {
         if (i === j) return;
@@ -225,7 +293,11 @@ export function buildLevel(level, below = null) {
           if (from + width <= 0 || from >= t.length) continue;
           if (from < 0 || from + width > t.length)
             throw Error("Move the opening clear of the adjoining corner.");
-          holes[j].push([t.edge, from, width, type]);
+          holes[j].push(
+            type === "door"
+              ? [t.edge, from, width, type, { mirror: true }]
+              : [t.edge, from, width, type],
+          );
         }
       });
     }

@@ -131,6 +131,29 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.mouse.up();
   await page.keyboard.press("Control+a");
   await click("Merge rooms");
+  const doorOption = (name, value) =>
+    page.getByRole("combobox", { name, exact: true }).selectOption(value);
+  await click("Door");
+  await doorOption("Place on wall", "center");
+  await page.mouse.click(...(await gridPoint(20, 25)));
+  await doorOption("Door style", "doubleGlass");
+  await doorOption("Swing direction", "out");
+  await page.getByLabel("Width (ft)", { exact: true }).fill("6");
+  assert.equal(
+    await page.getByLabel("Offset (ft)", { exact: true }).inputValue(),
+    "22",
+  );
+  await click("Opening");
+  await page.mouse.click(...(await gridPoint(55, 11)));
+  await doorOption("Alignment", "quarter");
+  await click("Select");
+  await page.mouse.click(...(await gridPoint(30, 25)));
+  assert.equal(
+    await page
+      .getByRole("combobox", { name: "Door style", exact: true })
+      .inputValue(),
+    "doubleGlass",
+  );
   await click("Copy floor");
   await click("Cutout");
   await page.mouse.move(...(await gridPoint(10, 10)));
@@ -161,6 +184,12 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   assert.equal(building.levels[0].rooms[0].w, 50);
   assert.equal(building.levels[1].cutouts.length, 1);
   assert.equal(building.levels[0].rooms[0].openings[0].type, "glass");
+  const [, door, passage] = building.levels[0].rooms[0].openings;
+  assert.deepEqual(
+    [door.start, door.width, door.style, door.swing],
+    [22, 6, "doubleGlass", "out"],
+  );
+  assert.deepEqual([passage.type, passage.start], ["passage", 3]);
   const labPath = "/" + building.id + "/designs";
   const [lastDesign] = await getLab(labPath);
   assert.deepEqual(

@@ -1,9 +1,12 @@
 import { Fa } from "./Icons.jsx";
 import React, { useState, useRef, useEffect } from "react";
-import { Space } from "./Space.jsx";
+import { DoorSymbol, Space } from "./Space.jsx";
 import { Projects } from "./Members.jsx";
 import {
   buildLevel,
+  doorStyles,
+  alignments,
+  positionOpening,
   validateBuilding,
   floorPlan,
   contains,
@@ -58,6 +61,7 @@ function Drawing({
   level,
   selection = [],
   cut = -1,
+  fixture = -1,
   draft,
   events = {},
   id = "grid",
@@ -124,31 +128,35 @@ function Drawing({
       ))}
       {rooms.map((r, i) =>
         r.openings.map((o, j) => {
-          const [x, y, a, b] = line(r, o.edge, o.start, o.width);
+          const [x, y] = line(r, o.edge, o.start),
+            active = fixture === j && selection.includes(i);
           return (
-            <g key={i + "-" + j}>
+            <g
+              key={i + "-" + j}
+              data-room={i}
+              data-opening={j}
+              transform={`translate(${x} ${y}) rotate(${sides(r)[o.edge].direction * 90})`}
+              stroke={active ? "#007950" : "#30504a"}
+              style={{ cursor: "pointer" }}
+            >
               <path
-                d={"M" + x + " " + y + "L" + a + " " + b}
-                stroke={o.type === "door" ? "white" : "#088ab1"}
-                strokeWidth=".9"
+                d={"M0 0H" + o.width}
+                stroke={o.type === "glass" ? "#088ab1" : "#fafcfb"}
+                strokeWidth=".95"
               />
-              {o.type === "door" && (
-                <path
-                  transform={
-                    "translate(" +
-                    x +
-                    " " +
-                    y +
-                    ") rotate(" +
-                    sides(r)[o.edge].direction * 90 +
-                    ")"
-                  }
-                  d={`M0 0V${o.width}A${o.width} ${o.width} 0 0 0 ${o.width} 0`}
-                  stroke="#30504a"
-                  fill="none"
-                  strokeWidth=".22"
-                />
+              {o.type === "door" && <DoorSymbol width={o.width} door={o} />}
+              {o.type === "passage" && (
+                <path d={`M0 -.55V.55M${o.width} -.55V.55`} strokeWidth=".2" />
               )}
+              <rect
+                x="0"
+                y="-.85"
+                width={o.width}
+                height="1.7"
+                rx=".15"
+                fill={active ? "#00ac752b" : "transparent"}
+                strokeWidth={active ? 0.23 : 0}
+              />
             </g>
           );
         }),
@@ -182,6 +190,151 @@ function Drawing({
   );
 }
 const clamp = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
+function OpeningProperties({ room, o, edit, remove, back }) {
+  const edges = sides(room),
+    wall = edges[o.edge],
+    space = Math.max(0, wall.length - o.width);
+  const style = o.style || "solid";
+  const paired = ["double", "doubleGlass"].includes(style);
+  const sliding = style === "sliding";
+  const compass = ["west", "north", "east", "south"];
+  const from = compass[wall.direction],
+    to = compass[(wall.direction + 2) % 4];
+  function select(label, choices, value, change) {
+    return (
+      <label>
+        {label}
+        <select
+          aria-label={label}
+          value={value}
+          onChange={(e) => change(e.target.value)}
+        >
+          {Object.entries(choices).map(([k, text]) => (
+            <option key={k} value={k}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  function move(start) {
+    edit({ start, align: "manual" });
+  }
+  return (
+    <>
+      <button className="outline" onClick={back}>
+        ← {room.name}
+      </button>
+      {select("Opening type", types, o.type, (type) => edit({ type }))}
+      {o.type === "door" && (
+        <>
+          {select("Door style", doorStyles, style, (style) => edit({ style }))}
+          {!sliding &&
+            select(
+              "Swing direction",
+              { in: "Into " + room.name, out: "Out of " + room.name },
+              o.swing || "in",
+              (swing) => edit({ swing }),
+            )}
+          {!paired &&
+            select(
+              sliding ? "Slide toward" : "Hinge side",
+              { start: from + " end", end: to + " end" },
+              o.hinge || "start",
+              (hinge) => edit({ hinge }),
+            )}
+        </>
+      )}
+      {select(
+        "Wall",
+        Object.fromEntries(
+          edges.map((s) => [
+            s.edge,
+            s.edge +
+              1 +
+              " · " +
+              ["North", "East", "South", "West"][s.direction] +
+              " · " +
+              s.length +
+              " ft",
+          ]),
+        ),
+        o.edge,
+        (key) => {
+          const edge = +key;
+          edit({
+            edge,
+            start: Math.min(o.start, Math.max(0, edges[edge].length - o.width)),
+          });
+        },
+      )}
+      {select("Alignment", alignments, o.align || "manual", (align) =>
+        edit({ align }),
+      )}
+      <div className="labDimensions">
+        <label>
+          Width (ft)
+          <input
+            type="number"
+            min="2"
+            step=".25"
+            max={wall.length}
+            value={o.width}
+            onChange={(e) => {
+              const width = Math.max(
+                2,
+                Math.min(wall.length, Math.round(+e.target.value * 4) / 4),
+              );
+              edit({ width, start: Math.min(o.start, wall.length - width) });
+            }}
+          />
+        </label>
+        <label>
+          Offset (ft)
+          <input
+            type="number"
+            step=".125"
+            min="0"
+            max={space}
+            value={o.start}
+            onChange={(e) =>
+              move(
+                Math.min(
+                  space,
+                  Math.max(0, Math.round(+e.target.value * 8) / 8),
+                ),
+              )
+            }
+          />
+        </label>
+      </div>
+      <label>
+        Position along wall
+        <input
+          type="range"
+          min="0"
+          max={space}
+          step=".125"
+          value={o.start}
+          onChange={(e) => move(+e.target.value)}
+        />
+      </label>
+      <div className="wallDistances">
+        <span>
+          {from} · {o.start} ft
+        </span>
+        <span>
+          {to} · {space - o.start} ft
+        </span>
+      </div>
+      <button className="outline" onClick={remove}>
+        Remove opening
+      </button>
+    </>
+  );
+}
+const types = { door: "Door", glass: "Window", passage: "Opening" };
 function Builder({ seed, save, close, busy }) {
   const [name, title] = useState(seed?.name || ""),
     [levels, set] = useState(seed?.levels || [empty()]),
@@ -194,6 +347,8 @@ function Builder({ seed, save, close, busy }) {
     [cut, setCut] = useState(-1),
     [multi, toggle] = useState(false),
     [panel, setPanel] = useState("");
+  const [fixture, focusOpening] = useState(-1),
+    [placement, alignNew] = useState("manual");
   const selected = selection.at(-1) ?? -1;
   const start = useRef(),
     past = useRef([]),
@@ -202,7 +357,17 @@ function Builder({ seed, save, close, busy }) {
     { rooms, cutouts = [] } = level,
     r = rooms[selected],
     opening = cutouts[cut];
+  const chosen = selection.length === 1 ? r?.openings[fixture] : null;
+  function editOpening(values) {
+    const next = { ...chosen, ...values };
+    update({
+      openings: r.openings.map((v, j) =>
+        j === fixture ? positionOpening(next, sides(r)[next.edge].length) : v,
+      ),
+    });
+  }
   function pick(i, extend = false) {
+    focusOpening(-1);
     setCut(-1);
     select(
       i < 0
@@ -215,22 +380,24 @@ function Builder({ seed, save, close, busy }) {
     );
   }
   function pickCut(i) {
+    focusOpening(-1);
     select([]);
     setCut(i);
   }
   function snapshot() {
-    return [levels, index, selection, cut];
+    return [levels, index, selection, cut, fixture];
   }
   function travel(back) {
     const from = back ? past : future,
       to = back ? future : past;
     if (!from.current.length) return;
     to.current.push(snapshot());
-    const [old, i, ids, c] = from.current.pop();
+    const [old, i, ids, c, f] = from.current.pop();
     set(old);
     go(i);
     select(ids);
     setCut(c);
+    focusOpening(f);
     say("");
   }
   function change(next) {
@@ -241,6 +408,11 @@ function Builder({ seed, save, close, busy }) {
     say("");
   }
   function remove() {
+    if (chosen) {
+      update({ openings: r.openings.filter((_, i) => i !== fixture) });
+      focusOpening(-1);
+      return;
+    }
     if (opening) {
       patch({ cutouts: cutouts.filter((_, i) => i !== cut) });
       pick(-1);
@@ -272,6 +444,7 @@ function Builder({ seed, save, close, busy }) {
     }
   }
   function all() {
+    focusOpening(-1);
     select(rooms.map((_, i) => i));
     setCut(-1);
     choose("Select");
@@ -322,6 +495,13 @@ function Builder({ seed, save, close, busy }) {
     change(levels.map((l, i) => (i === index ? { ...l, ...values } : l)));
   }
   function update(values) {
+    if (values.w || values.h) {
+      const edges = sides({ ...r, ...values });
+      values.openings = r.openings.map((o) =>
+        positionOpening(o, edges[o.edge].length),
+      );
+    }
+
     patch({
       rooms: rooms.map((item, i) =>
         selection.includes(i) ? { ...item, ...values } : item,
@@ -350,6 +530,13 @@ function Builder({ seed, save, close, busy }) {
       say("");
       const [x, y] = position(e);
       const extend = multi || e.shiftKey || e.metaKey || e.ctrlKey;
+      const target = e.target.closest("[data-opening]");
+      if (target && !extend) {
+        pick(+target.dataset.room);
+        focusOpening(+target.dataset.opening);
+        setPanel("props");
+        return;
+      }
       if (tool === "Select" || extend) {
         const c = cutouts.findIndex((c) => contains(c, x, y));
         if (c >= 0) pickCut(c);
@@ -365,7 +552,7 @@ function Builder({ seed, save, close, busy }) {
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
-      const width = tool === "Door" ? 3 : 5;
+      const width = tool === "Door" ? 3 : tool === "Opening" ? 4 : 5;
       for (const [i, item] of rooms.entries()) {
         const wall = sides(item).find((s) => {
           const along = (x - s.x) * s.u + (y - s.y) * s.v;
@@ -376,15 +563,29 @@ function Builder({ seed, save, close, busy }) {
           );
         });
         if (!wall) continue;
-        const opening = {
-          edge: wall.edge,
-          start: clamp(
-            (x - wall.x) * wall.u + (y - wall.y) * wall.v - width / 2,
-            wall.length - width,
-          ),
-          width,
-          type: tool === "Door" ? "door" : "glass",
-        };
+        const along = (x - wall.x) * wall.u + (y - wall.y) * wall.v;
+        const align =
+          placement === "manual" && Math.abs(along - wall.length / 2) <= 0.5
+            ? "center"
+            : placement;
+        const opening = positionOpening(
+          {
+            edge: wall.edge,
+            start: Math.max(
+              0,
+              Math.min(wall.length - width, along - width / 2),
+            ),
+            align,
+            width,
+            type:
+              tool === "Door"
+                ? "door"
+                : tool === "Opening"
+                  ? "passage"
+                  : "glass",
+          },
+          wall.length,
+        );
         const next = rooms.map((q, j) =>
           j === i ? { ...q, openings: [...q.openings, opening] } : q,
         );
@@ -392,6 +593,8 @@ function Builder({ seed, save, close, busy }) {
           buildLevel({ ...level, rooms: next }, levels[index - 1]);
           patch({ rooms: next });
           pick(i);
+          focusOpening(item.openings.length);
+          setPanel("props");
         } catch (err) {
           say(err.message);
         }
@@ -454,7 +657,11 @@ function Builder({ seed, save, close, busy }) {
     return (
       <label>
         {label}
-        <select value={value} onChange={(e) => fn(e.target.value)}>
+        <select
+          aria-label={label}
+          value={value}
+          onChange={(e) => fn(e.target.value)}
+        >
           {Object.entries(items).map(([k, text]) => (
             <option key={k} value={k}>
               {text}
@@ -527,6 +734,7 @@ function Builder({ seed, save, close, busy }) {
               Hallway: "road",
               Door: "door-open",
               Window: "table-columns",
+              Opening: "arrows-left-right",
               Cutout: "border-none",
             }).map(([t, icon]) => (
               <button
@@ -556,6 +764,13 @@ function Builder({ seed, save, close, busy }) {
           >
             <Fa name="object-group" /> Multi-select
           </button>
+          {["Door", "Window", "Opening"].includes(tool) &&
+            options(
+              "Place on wall",
+              { ...alignments, manual: "Click position" },
+              placement,
+              alignNew,
+            )}
           <h3>
             Spaces <small>{rooms.length}</small>
           </h3>
@@ -612,7 +827,7 @@ function Builder({ seed, save, close, busy }) {
             <span>{tool} · 1 ft snap</span>
             <span>120 × 80 ft</span>
           </div>
-          <Drawing {...{ level, draft, events, selection, cut }} />
+          <Drawing {...{ level, draft, events, selection, cut, fixture }} />
           <div className="labHint">
             {message ? (
               <strong role="alert">{message}</strong>
@@ -714,11 +929,21 @@ function Builder({ seed, save, close, busy }) {
               </button>
             </>
           )}
-          {options(
-            "Exterior",
-            Object.fromEntries(Object.keys(ground).map((k) => [k, k])),
-            level.site,
-            (site) => patch({ site }),
+          {chosen ? (
+            <OpeningProperties
+              room={r}
+              o={chosen}
+              edit={editOpening}
+              remove={remove}
+              back={() => focusOpening(-1)}
+            />
+          ) : (
+            options(
+              "Exterior",
+              Object.fromEntries(Object.keys(ground).map((k) => [k, k])),
+              level.site,
+              (site) => patch({ site }),
+            )
           )}
           {!rooms.length && !seed && (
             <button
@@ -731,7 +956,7 @@ function Builder({ seed, save, close, busy }) {
               Use starter layout
             </button>
           )}
-          {r && selection.length === 1 && (
+          {r && !chosen && selection.length === 1 && (
             <>
               <label>
                 Name
@@ -781,45 +1006,19 @@ function Builder({ seed, save, close, busy }) {
                 (wall) => update({ wall }),
               )}
               {r.openings.map((o, i) => (
-                <div key={i}>
-                  <b>
-                    {o.type === "door" ? "Door" : "Window"} ·{" "}
-                    {
-                      ["North", "East", "South", "West"][
-                        sides(r)[o.edge].direction
-                      ]
-                    }
-                  </b>
-                  <div className="labDimensions">
-                    {["start", "width"].map((k) => (
-                      <label key={k}>
-                        {k === "start" ? "Offset" : "Width"} (ft)
-                        <input
-                          type="number"
-                          min={0}
-                          value={o[k]}
-                          onChange={(e) =>
-                            update({
-                              openings: r.openings.map((v, j) =>
-                                j === i
-                                  ? { ...v, [k]: clamp(+e.target.value, 120) }
-                                  : v,
-                              ),
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <button
-                    className="outline"
-                    onClick={() =>
-                      update({ openings: r.openings.filter((_, j) => i !== j) })
-                    }
-                  >
-                    Remove opening
-                  </button>
-                </div>
+                <button
+                  className="outline"
+                  key={i}
+                  onClick={() => focusOpening(i)}
+                >
+                  {types[o.type]} {i + 1} ·{" "}
+                  {
+                    ["North", "East", "South", "West"][
+                      sides(r)[o.edge].direction
+                    ]
+                  }{" "}
+                  · {o.width} ft
+                </button>
               ))}
               <button className="outline" onClick={remove}>
                 Remove space

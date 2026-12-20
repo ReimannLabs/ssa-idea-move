@@ -27,7 +27,7 @@ const level = {
 };
 test("shared openings cut both faces with reversed offsets and no double doors", () => {
   const plan = buildLevel(level);
-  assert.deepEqual(plan.rooms[1][4], [[3, 5, 3, "door"]]);
+  assert.deepEqual(plan.rooms[1][4], [[3, 5, 3, "door", { mirror: true }]]);
   assert.deepEqual(plan.rooms[2][4], [[0, 5, 4, "glass"]]);
   const doubled = structuredClone(level);
   doubled.rooms[1].openings = [{ edge: 3, start: 5, width: 3, type: "door" }];
@@ -92,4 +92,51 @@ test("openings require an upper floor and clearance, and stack through multiple 
   const seat = { kind: "seat", x: 10, z: 6, angle: 0, color: "#111111" };
   assert.ok(overCutout(seat, [cut]));
   assert.ok(!overCutout({ ...seat, x: 2 }, [cut]));
+});
+
+import { doorLeaves, positionOpening } from "./campus.js";
+test("aligned doors resize, preserve swing through merges and render once", () => {
+  const o = {
+    type: "door",
+    width: 3,
+    edge: 0,
+    style: "glazed",
+    align: "center",
+    hinge: "end",
+    swing: "out",
+  };
+  const door = positionOpening(o, 20);
+  assert.equal(door.start, 8.5);
+  assert.equal(positionOpening({ ...o, width: 4 }, 20).start, 8);
+  assert.equal(
+    positionOpening({ ...o, align: "threeQuarter" }, 20).start,
+    13.5,
+  );
+  assert.equal(positionOpening({ ...o, align: "end" }, 20).start, 17);
+  const merged = mergeRooms([
+    { ...room, openings: [door] },
+    { ...room, x: 20 },
+  ]);
+  const hole = buildLevel({ site: "Lawn", rooms: [merged] }).rooms[0][4][0];
+  assert.equal(hole[1], 8.5);
+  assert.deepEqual(doorLeaves(hole[2], hole[4]), [
+    { at: 3, span: 3, side: -1, depth: -1, sliding: false, glazed: true },
+  ]);
+  assert.deepEqual(
+    doorLeaves(6, { style: "double" }).map((d) => d.at),
+    [0, 6],
+  );
+  assert.ok(doorLeaves(4, { style: "sliding" })[0].sliding);
+  assert.throws(() =>
+    buildLevel({
+      site: "Lawn",
+      rooms: [{ ...room, openings: [{ ...door, swing: "bad" }] }],
+    }),
+  );
+});
+test("a passage cuts through both wall faces without a door", () => {
+  const shared = structuredClone(level);
+  shared.rooms[0].openings[0].type = "passage";
+  const plan = buildLevel(shared);
+  assert.deepEqual(plan.rooms[1][4], [[3, 5, 3, "passage"]]);
 });

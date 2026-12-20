@@ -153,3 +153,11 @@ The left sidebar holds drawing tools and the space list. Select a space or cutou
 - Press **M** to merge connected spaces. The first selection supplies the name and finishes. The outer shape and exterior openings remain. Shared partitions disappear. L-shaped rooms are supported. Enclosed gaps and disconnected spaces cannot merge.
 - Use Delete or Backspace to remove a selection, Escape to clear it, Ctrl/⌘ Z to undo and Ctrl/⌘ Shift Z to redo. Ctrl/⌘ S saves to the library.
 - Choose **Cutout** above the ground floor. Drag a rectangle at least 2 × 2 ft over one room below. Leave 1 ft of clearance from walls and other cutouts. The 3D view adds railings. Align cutouts on successive floors to create a taller opening. Preview the upper floor to look down through it.
+
+### Doors, windows and open passages
+
+Use **Door**, **Window** or **Opening** in the experimental building creator, choose **Place on wall**, then click a wall. An opening is a full-height passage without a frame. Click an existing opening on the plan to change its type, wall, width and position. Delete removes the selected opening.
+
+**Alignment** can keep the opening at either end or center it at 25%, 50% or 75% of the wall as dimensions change. The position slider and offset field switch to manual placement. Offsets run clockwise from the indicated end of each wall. Shared walls need only one opening. Merging rooms preserves exterior positions as manual offsets.
+
+Hinged doors can swing into or out of the named room. Single doors also have a hinge side. Double doors hinge on both sides. Sliding glass doors use a slide direction. Check clearances in the preview before using a design for planning.
