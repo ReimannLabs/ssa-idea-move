@@ -1,3 +1,4 @@
+import { buildLevel, ground, floors } from "./campus.js";
 import { catalog } from "./furniture.js";
 import { usePlan, Symbols } from "./Planner.jsx";
 import React, { useEffect, useState, useRef } from "react";
@@ -44,8 +45,8 @@ export function layout(data) {
   return {
     ...data,
     segments,
-    width: Math.max(...vertices.map((p) => p[0])),
-    depth: Math.max(...vertices.map((p) => p[1])),
+    width: Math.max(...vertices.map((p) => p[0])) + (data.experimental ? 6 : 0),
+    depth: Math.max(...vertices.map((p) => p[1])) + (data.experimental ? 6 : 0),
   };
 }
 function Plan({ data, active, select, state, readOnly }) {
@@ -68,8 +69,21 @@ function Plan({ data, active, select, state, readOnly }) {
     <svg
       className="floor"
       viewBox={view.join(" ")}
-      aria-label="Floor plan of five classrooms and the central hall"
+      aria-label={
+        data.experimental
+          ? "Custom floor plan"
+          : "Floor plan of five classrooms and the central hall"
+      }
     >
+      {data.experimental && (
+        <rect
+          x="-4"
+          y="-3"
+          width={data.width + 8}
+          height={data.depth + 6}
+          fill={ground[data.site]}
+        />
+      )}
       <polygon points={data.hall.join(" ")} fill="#eee4cf" />
       <text
         transform={`translate(${data.width / 2} ${data.depth / 2}) rotate(-90)`}
@@ -86,12 +100,16 @@ function Plan({ data, active, select, state, readOnly }) {
         >
           <polygon
             points={points.join(" ")}
-            fill={id === active ? "#abdac6" : "#e0efe9"}
+            fill={
+              id === active
+                ? "#abdac6"
+                : floors[data.styles?.[id]?.floor] || "#e0efe9"
+            }
           />
           {!state.plan.objects.length && (
             <>
               <text x={x} y={z - 0.25} fontWeight="700" fontSize="2.45">
-                Room {id}
+                {data.styles?.[id]?.name || "Room " + id}
               </text>
               <text x={x} y={z + 2.6} fontSize="1.68">
                 {size}
@@ -190,7 +208,7 @@ function Plan({ data, active, select, state, readOnly }) {
   );
 }
 import { Editor } from "./Editor.jsx";
-export function Space({ shared, onClose, user, internal = false }) {
+export function Space({ shared, onClose, user, internal = false, building }) {
   const [entering, enter] = useState(!shared);
   useEffect(() => {
     if (shared) return;
@@ -204,7 +222,20 @@ export function Space({ shared, onClose, user, internal = false }) {
     [active, select] = useState(""),
     [notice, warn] = useState(""),
     [ready, loaded] = useState(false);
-  const state = usePlan(shared, data, active);
+  const [floor, go] = useState(0);
+  const state = usePlan(shared, data, active, building, floor);
+  if (building) {
+    state.floor = floor;
+    state.building = building;
+    state.go = (next) => {
+      if (state.busy) return;
+      state.switchFloor(next);
+      select("");
+      go(next);
+      set(layout(buildLevel(building.levels[next])));
+    };
+  }
+
   state.canPublish = !user || !!user.publisher;
   latest.current = state;
   latest.current.active = active;
@@ -213,6 +244,10 @@ export function Space({ shared, onClose, user, internal = false }) {
   useEffect(() => {
     if (shared) {
       set(layout(shared.layout));
+      return;
+    }
+    if (building) {
+      set(layout(buildLevel(building.levels[0])));
       return;
     }
     fetch("/api/admin/space")
@@ -387,7 +422,7 @@ export function Space({ shared, onClose, user, internal = false }) {
       <div className="spaceHeading">
         <h1>{shared ? shared.name : "Floorplans"}</h1>
         <div className="switcher">
-          {["3D", "2D"].map((m) => (
+          {(data?.stories ? ["3D"] : ["3D", "2D"]).map((m) => (
             <button
               key={m}
               aria-pressed={mode === m}
@@ -407,20 +442,35 @@ export function Space({ shared, onClose, user, internal = false }) {
         <div className="studio">
           {scene}
           <aside>
-            <h2>Five classrooms</h2>
-            <p>
-              Select a room to focus the plan. Select again for the full view.
-            </p>
-            {data.rooms.map(([id, size]) => (
-              <button
-                key={id}
-                aria-pressed={id === active}
-                onClick={() => select(active === id ? "" : id)}
-              >
-                <b>{id}</b>
-                {size}
-              </button>
-            ))}
+            <h2>
+              {data.stories
+                ? "Building exterior"
+                : data.experimental
+                  ? "Spaces"
+                  : "Five classrooms"}
+            </h2>
+            {data.stories ? (
+              <p>
+                {data.stories} floors · {data.rooms.length} spaces
+              </p>
+            ) : (
+              <>
+                <p>
+                  Select a room to focus the plan. Select again for the full
+                  view.
+                </p>
+                {data.rooms.map(([id, size]) => (
+                  <button
+                    key={id}
+                    aria-pressed={id === active}
+                    onClick={() => select(active === id ? "" : id)}
+                  >
+                    <b>{id}</b>
+                    {data.styles?.[id]?.name} {size}
+                  </button>
+                ))}
+              </>
+            )}
             <p>
               {mode === "3D"
                 ? shared
@@ -436,7 +486,7 @@ export function Space({ shared, onClose, user, internal = false }) {
         !notice && "Loading layout…"
       )}
 
-      {shared && (
+      {shared && !data?.experimental && (
         <p>
           {inventory.length} items ·{" "}
           {Object.entries(catalog)
@@ -449,11 +499,13 @@ export function Space({ shared, onClose, user, internal = false }) {
             .join(" · ")}
         </p>
       )}
-      <p className="spaceNote">
-        Planning model based on the original drawings. Room letters are for
-        reference. Dimensions are approximate. Wall heights, finishes and door
-        swings are illustrative.
-      </p>
+      {!data?.experimental && (
+        <p className="spaceNote">
+          Planning model based on the original drawings. Room letters are for
+          reference. Dimensions are approximate. Wall heights, finishes and door
+          swings are illustrative.
+        </p>
+      )}
     </div>
   );
 }

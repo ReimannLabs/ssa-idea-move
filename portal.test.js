@@ -104,6 +104,50 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     await (await page.request.get(base + "/api/admin/space")).json(),
     null,
   );
+  await click("Floorplan (Experimental)");
+  await click("+ New building");
+  await page.getByLabel("Building name").fill("Practice wing");
+  const drawing = page.locator(".labStudio svg[aria-label='Building plan']");
+  async function gridPoint(x, y) {
+    return drawing.evaluate(
+      (svg, [x, y]) => {
+        const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+        return [p.x, p.y];
+      },
+      [x, y],
+    );
+  }
+  await drawing.scrollIntoViewIfNeeded();
+  await page.mouse.move(...(await gridPoint(5, 5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await gridPoint(35, 25)));
+  await page.mouse.up();
+  await click("Window");
+  await page.mouse.click(...(await gridPoint(16, 5)));
+  await click("Copy floor");
+  await click("Save to library");
+  await click("Designs");
+  await click("New design");
+  await page.locator(".planPicker [name=title]").fill("Trial");
+  await click("Create project");
+  await click("2D");
+  await click("Add Flush toilet");
+  await page.getByLabel("Active floor").selectOption("1");
+  await click("Add Wash station");
+  await click("Back to projects");
+  await page.locator(".planCards").waitFor();
+  const getLab = async (path = "") =>
+    (await page.request.get(base + "/api/admin/lab" + path)).json();
+  const [building] = await getLab();
+  assert.equal(building.levels[0].rooms[0].openings[0].type, "glass");
+  const labPath = "/" + building.id + "/designs";
+  const [lastDesign] = await getLab(labPath);
+  assert.deepEqual(
+    (await getLab(labPath + "/" + lastDesign.id)).levels.map(
+      (l) => l.objects[0].kind,
+    ),
+    ["wc", "basin"],
+  );
   await click("Projects");
   await click("New project");
   await fill("title", "private");

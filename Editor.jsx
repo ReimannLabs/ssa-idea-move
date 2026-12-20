@@ -1,3 +1,4 @@
+import { schoolGroups } from "./equipment.js";
 import { Render, plannerEvent } from "./Render.jsx";
 import React, { useState, useEffect } from "react";
 import { stock, tripod, specs, additionalCosts, prices } from "./owned.js";
@@ -696,12 +697,12 @@ function Costs({ counts, scope }) {
     </div>
   );
 }
-function Inventory({ objects: all, data, active }) {
+function Inventory({ objects: all, data, active, buildingItems }) {
   const rooms = data.rooms
     .filter((r) => !active || r[0] === active)
     .map((r) => ({ name: r[0], items: all.filter((o) => inRoom(o, r[3])) }));
   const objects = active ? rooms[0]?.items || [] : all;
-  const used = inventory(all).counts;
+  const used = inventory(buildingItems).counts;
   const { counts, total, stations } = React.useMemo(
     () => inventory(objects),
     [objects],
@@ -710,7 +711,13 @@ function Inventory({ objects: all, data, active }) {
   return (
     <div className="inventory">
       <div className="inventoryTitle">
-        <b>{active ? "Room " + active : "Whole space"}</b>
+        <b>
+          {active
+            ? data.styles?.[active]?.name || "Room " + active
+            : data.experimental
+              ? "Current floor"
+              : "Whole space"}
+        </b>
         <span>
           {total} {total === 1 ? "asset" : "assets"}
         </span>
@@ -751,9 +758,19 @@ function Inventory({ objects: all, data, active }) {
       </table>
       <Costs
         counts={counts}
-        scope={active ? "Room " + active : "Whole space"}
+        scope={
+          active
+            ? data.styles?.[active]?.name || "Room " + active
+            : data.experimental
+              ? "Current floor"
+              : "Whole space"
+        }
       />
-      {active && <small>Stock totals cover all rooms.</small>}
+      {data.experimental ? (
+        <small>Stock totals cover all floors.</small>
+      ) : (
+        active && <small>Stock totals cover all rooms.</small>
+      )}
       <input
         type="search"
         aria-label="Filter inventory"
@@ -763,6 +780,7 @@ function Inventory({ objects: all, data, active }) {
       />
       {Object.entries({
         ...categories,
+        ...(data.experimental ? schoolGroups : {}),
         ...(counts.printer ? { "Legacy assets": ["printer"] } : {}),
         "Desk accessories": Object.keys(extras),
       }).map(([name, keys]) => {
@@ -819,48 +837,52 @@ function Versions({ state: s, hide }) {
   }
   return (
     <div className="saves">
-      <b>Version access</b>
-      <button
-        disabled={!!busy || !plan.id || dirty}
-        onClick={() => s.visibility({ shared: !plan.shared })}
-      >
-        {plan.shared ? "Stop sharing with members" : "Share with members"}
-      </button>
-      <small>
-        Members can keep editable copies of shared versions, including screen
-        images, even after sharing stops.
-      </small>
-      {!s.canPublish && !plan.published ? (
-        <button
-          className="primary"
-          disabled={!!busy || !plan.id || dirty}
-          onClick={() => s.visibility({ pending: !plan.pending })}
-        >
-          {plan.pending ? "Cancel review request" : "Request public review"}
-        </button>
-      ) : (
-        <button
-          className="primary"
-          disabled={!!busy || !plan.id || dirty}
-          onClick={s.publish}
-        >
-          {plan.published ? "Unpublish" : "Publish version"}
-        </button>
+      {!s.building && (
+        <>
+          <b>Version access</b>
+          <button
+            disabled={!!busy || !plan.id || dirty}
+            onClick={() => s.visibility({ shared: !plan.shared })}
+          >
+            {plan.shared ? "Stop sharing with members" : "Share with members"}
+          </button>
+          <small>
+            Members can keep editable copies of shared versions, including
+            screen images, even after sharing stops.
+          </small>
+          {!s.canPublish && !plan.published ? (
+            <button
+              className="primary"
+              disabled={!!busy || !plan.id || dirty}
+              onClick={() => s.visibility({ pending: !plan.pending })}
+            >
+              {plan.pending ? "Cancel review request" : "Request public review"}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              disabled={!!busy || !plan.id || dirty}
+              onClick={s.publish}
+            >
+              {plan.published ? "Unpublish" : "Publish version"}
+            </button>
+          )}
+          <small>
+            {dirty || !plan.id
+              ? "Save to share this version."
+              : plan.published
+                ? "Publicly visible"
+                : plan.pending
+                  ? "Awaiting coordinator approval"
+                  : plan.shared
+                    ? "Visible to signed-in members"
+                    : "Private"}
+          </small>
+          <a href="/designs" target="_blank" rel="noreferrer">
+            Public proposals ↗
+          </a>
+        </>
       )}
-      <small>
-        {dirty || !plan.id
-          ? "Save to share this version."
-          : plan.published
-            ? "Publicly visible"
-            : plan.pending
-              ? "Awaiting coordinator approval"
-              : plan.shared
-                ? "Visible to signed-in members"
-                : "Private"}
-      </small>
-      <a href="/designs" target="_blank" rel="noreferrer">
-        Public proposals ↗
-      </a>
       <b>Project versions ({list.length})</b>
       {list.map((v) => (
         <button
@@ -899,6 +921,7 @@ export function Editor({
   children,
 }) {
   useEffect(() => {
+    if (data.experimental) return;
     let start = performance.now(),
       last = start,
       visible = !document.hidden;
@@ -953,6 +976,15 @@ export function Editor({
     pick,
     update,
   } = state;
+  const buildingItems = React.useMemo(
+    () =>
+      state.building
+        ? state.building.levels.flatMap((_, i) =>
+            i === state.floor ? objects : plan.levels?.[i]?.objects || [],
+          )
+        : objects,
+    [objects, state.building, plan.levels, state.floor],
+  );
   const room = data.rooms.find((r) => r[0] === active) || data.rooms[0];
   const walls = data.segments.filter(
     (s) => s.room === room[0] && s.type === "wall",
@@ -1336,10 +1368,12 @@ export function Editor({
           <small>
             {objects.length >= 300
               ? "300 item limit reached"
-              : "Adding to Room " + room[0]}
+              : "Adding to " +
+                (data.styles?.[room[0]]?.name || "Room " + room[0])}
           </small>
           <Assets
-            objects={objects}
+            experimental={data.experimental}
+            objects={buildingItems}
             add={add}
             disabled={busy === "Loading" || objects.length >= 300}
           />
@@ -1404,7 +1438,12 @@ export function Editor({
           </button>
         </div>
         {tracking ? (
-          <Inventory objects={objects} active={active} data={data} />
+          <Inventory
+            buildingItems={buildingItems}
+            objects={objects}
+            active={active}
+            data={data}
+          />
         ) : (
           <>
             <select
@@ -1412,7 +1451,9 @@ export function Editor({
               value={o ? selected : -1}
               onChange={(e) => pick(+e.target.value)}
             >
-              <option value={-1}>Room {room[0]}</option>
+              <option value={-1}>
+                {data.styles?.[room[0]]?.name || "Room " + room[0]}
+              </option>
               {objects.map((item, i) => (
                 <option key={i} value={i}>
                   {i + 1} · {assetName(item.kind)}
@@ -1471,7 +1512,7 @@ export function Editor({
                   <strong>{assetName(o.kind)}</strong>
                   <Stock
                     kind={o.kind}
-                    used={inventory(objects).counts[o.kind]}
+                    used={inventory(buildingItems).counts[o.kind]}
                   />
                   <small>{size(o.kind, dimensions(o)[1], o)}</small>
                   <Options
@@ -1558,7 +1599,9 @@ export function Editor({
                 </>
               ) : (
                 <>
-                  <strong>Room {room[0]}</strong>
+                  <strong>
+                    {data.styles?.[room[0]]?.name || "Room " + room[0]}
+                  </strong>
                   <small>{room[1]}</small>
                   <label>
                     Wall
@@ -1590,7 +1633,10 @@ export function Editor({
                 </>
               )}
             </fieldset>
-            <Costs counts={inventory(objects).counts} scope="Whole space" />
+            <Costs
+              counts={inventory(buildingItems).counts}
+              scope={state.building ? "Whole building" : "Whole space"}
+            />
             <b>Placement</b>
             <label className="prevent">
               <input
@@ -1605,7 +1651,24 @@ export function Editor({
           </>
         )}
       </div>
-      <div className="roomStrip">
+      <div className="roomStrip" data-lab={data.experimental}>
+        {state.building && (
+          <select
+            aria-label="Active floor"
+            disabled={!!busy}
+            value={state.floor}
+            onChange={(e) => {
+              wall("");
+              state.go(+e.target.value);
+            }}
+          >
+            {state.building.levels.map((_, i) => (
+              <option key={i} value={i}>
+                Floor {i + 1}
+              </option>
+            ))}
+          </select>
+        )}
         {["", ...data.rooms.map((r) => r[0])].map((id) => (
           <button
             key={id}
@@ -1617,14 +1680,17 @@ export function Editor({
               hide();
             }}
           >
-            {id ? (
-              <>
-                <span>Room </span>
-                {id}
-              </>
-            ) : (
-              "Whole space"
-            )}
+            {data.styles?.[id]?.name ||
+              (id ? (
+                <>
+                  <span>Room </span>
+                  {id}
+                </>
+              ) : state.building ? (
+                "Whole floor"
+              ) : (
+                "Whole space"
+              ))}
           </button>
         ))}
       </div>

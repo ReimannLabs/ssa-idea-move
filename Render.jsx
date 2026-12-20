@@ -116,7 +116,11 @@ export function Render({ data, plan, active, close, canPublish }) {
     view = useRef();
   const [room, choose] = useState(active || ""),
     [width, size] = useState(1920);
-  const [materials, finish] = useState({ wall: "block", floor: "terrazzo" });
+  const [materials, finish] = useState(
+    data.experimental
+      ? { wall: "custom", floor: "custom" }
+      : { wall: "block", floor: "terrazzo" },
+  );
   const [settings, set] = useState({
     yaw: 45,
     tilt: 42,
@@ -215,6 +219,7 @@ export function Render({ data, plan, active, close, canPublish }) {
       return;
     const start = performance.now();
     const log = (event) =>
+      !data.experimental &&
       plannerEvent(event, (performance.now() - start) / 1000);
     work(share ? "share" : "download");
     published(null);
@@ -305,6 +310,9 @@ export function Render({ data, plan, active, close, canPublish }) {
                     finish({ ...materials, wall: e.target.value })
                   }
                 >
+                  {data.experimental && (
+                    <option value="custom">Room finishes</option>
+                  )}
                   <option value="block">Painted cinderblock</option>
                   <option value="plaster">Fine plaster</option>
                   <option value="">Smooth paint</option>
@@ -318,6 +326,9 @@ export function Render({ data, plan, active, close, canPublish }) {
                     finish({ ...materials, floor: e.target.value })
                   }
                 >
+                  {data.experimental && (
+                    <option value="custom">Room finishes</option>
+                  )}
                   <option value="terrazzo">Terrazzo tile</option>
                   <option value="carpet">Gray carpet tile</option>
                   <option value="planks">Oak laminate</option>
@@ -340,7 +351,7 @@ export function Render({ data, plan, active, close, canPublish }) {
                 <option value="">Whole space</option>
                 {data.rooms.map(([id]) => (
                   <option key={id} value={id}>
-                    Room {id}
+                    {data.styles?.[id]?.name || "Room " + id}
                   </option>
                 ))}
               </select>

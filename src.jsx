@@ -1,4 +1,5 @@
 import { Files as FileBrowser } from "./Files.jsx";
+import { Lab } from "./Lab.jsx";
 import { Accounts, Community, MemberHome, Floorplans } from "./Members.jsx";
 import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
@@ -841,7 +842,11 @@ function Admin() {
   const [review, inspect] = useState(null);
   const [items, set] = useState(null),
     [kind, select] = useState(
-      location.hash === "#new-space" ? "space" : "project",
+      location.hash === "#experimental"
+        ? "lab"
+        : location.hash === "#new-space"
+          ? "space"
+          : "project",
     ),
     [edit, open] = useState(null),
     [error, warn] = useState(""),
@@ -1078,6 +1083,22 @@ function Admin() {
                     <Icon />
                     <span>{title}</span>
                   </button>
+                  {key === "space" && ["space", "lab"].includes(kind) && (
+                    <div className="subnav">
+                      <button
+                        type="button"
+                        className="outline"
+                        aria-current={kind === "lab" ? "page" : undefined}
+                        onClick={() => {
+                          history.replaceState(null, "", "#experimental");
+                          select("lab");
+                          hideMobile();
+                        }}
+                      >
+                        Floorplan (Experimental)
+                      </button>
+                    </div>
+                  )}
                   {kind === "site" && key === "site" && (
                     <div className="subnav">
                       {Object.entries({
@@ -1175,6 +1196,8 @@ function Admin() {
                 <Accounts api={api} />
               ) : kind === "community" ? (
                 <Community api={api} admin />
+              ) : kind === "lab" ? (
+                <Lab api={api} />
               ) : kind === "space" ? (
                 <Floorplans api={api} />
               ) : review ? (

@@ -1,3 +1,4 @@
+import { ground, floors as tones, walls as paints } from "./campus.js";
 import { parts, screens, tv } from "./furniture.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -85,7 +86,7 @@ export function mount(
   // Store only the red channel of the grayscale maps on the GPU.
   const surfaces = [],
     maps = new Map();
-  function surface(mesh, kind) {
+  function surface(mesh, kind, custom) {
     if (!capture || thumbnail) return;
     mesh.material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -97,14 +98,15 @@ export function mount(
       `,
       );
     };
-    surfaces.push({ mesh, kind, color: mesh.material.color.clone() });
+    surfaces.push({ mesh, kind, custom, color: mesh.material.color.clone() });
   }
   let generation = 0;
   async function applyFinishes(size, options) {
     const request = ++generation;
     const entries = surfaces.map((s) => ({
       ...s,
-      name: options[s.kind] ?? s.kind,
+      name:
+        options[s.kind] === "custom" ? s.custom : (options[s.kind] ?? s.kind),
     }));
     const names = [...new Set(entries.map((s) => s.name).filter(Boolean))];
     const loaded = new Map(
@@ -165,7 +167,10 @@ export function mount(
   }
   const canvas = renderer.domElement;
   host.append(canvas);
-  canvas.setAttribute("aria-label", "Open roof model of five classrooms");
+  canvas.setAttribute(
+    "aria-label",
+    data.experimental ? "Building model" : "Open roof model of five classrooms",
+  );
   canvas.addEventListener("webglcontextlost", fallback);
   renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -175,8 +180,9 @@ export function mount(
     camera = new T.OrthographicCamera(-60, 60, 60, -60, 0.1, 500);
   const controls = new OrbitControls(camera, canvas);
   controls.enabled = !capture;
-  controls.target.set(data.width / 2, 2, data.depth / 2);
-  camera.position.set(114, 147, 56).add(controls.target);
+  const centerY = data.stories ? data.stories * 5 : 2;
+  controls.target.set(data.width / 2, centerY, data.depth / 2);
+  camera.position.set(114, data.stories ? 78 : 147, 56).add(controls.target);
   controls.maxPolarAngle = 1.35;
   controls.minZoom = 0.65;
   controls.maxZoom = 4;
@@ -208,7 +214,7 @@ export function mount(
     return m;
   }
   const overlays = [];
-  function slab(points, color) {
+  function slab(points, color, custom) {
     const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)));
     const geo = new T.ExtrudeGeometry(shape, {
       depth: 1.22,
@@ -227,12 +233,33 @@ export function mount(
       scene.add(overlay);
     }
     const floor = mesh(geo, color);
-    surface(floor, "floor");
+    surface(floor, "floor", custom);
     return floor;
   }
-  if (data.hall) slab(data.hall, 0xd9c6a5);
+  if (data.experimental) {
+    const site = mesh(
+      new T.BoxGeometry(data.width + 8, 0.35, data.depth + 6),
+      ground[data.site],
+    );
+    site.position.set(data.width / 2, -0.21, data.depth / 2);
+  }
+  if (data.hall?.length) slab(data.hall, 0xd9c6a5);
   for (const [id, , [x, z], points] of data.rooms) {
-    floors[id] = slab(points, 0xadd4ca);
+    floors[id] = slab(
+      points,
+      tones[data.styles?.[id]?.floor] || 0xadd4ca,
+      data.styles?.[id]?.floor,
+    );
+    if (data.stories) {
+      const elevation = data.styles[id].elevation;
+      floors[id].position.y = elevation;
+      const [[x0, z0], , [x1, z1]] = points;
+      const roof = mesh(
+        new T.BoxGeometry(x1 - x0 + 0.72, 0.32, z1 - z0 + 0.72),
+        0x465b60,
+      );
+      roof.position.set(x, elevation + 9.15, z);
+    }
     const badge = document.createElement("span");
     badge.className = "roomTag";
     badge.textContent = id;
@@ -249,6 +276,7 @@ export function mount(
     index,
     { x, z, u, v, l, type, room, key },
   ] of data.segments.entries()) {
+    const elevation = data.styles?.[room]?.elevation || 0;
     function box(
       color,
       bottom,
@@ -262,7 +290,7 @@ export function mount(
         .rotateY(-Math.atan2(v, u))
         .translate(
           x + u * offset - v * normal,
-          bottom + h / 2,
+          bottom + h / 2 + elevation,
           z + v * offset + u * normal,
         );
       // Keep the architectural finish separate from glass, handles and door leaves.
@@ -289,12 +317,12 @@ export function mount(
           .rotateY(-Math.atan2(v, u))
           .translate(
             x + (u * l) / 2 - v * 0.338,
-            4.68,
+            4.68 + elevation,
             z + (v * l) / 2 + u * 0.338,
           ),
         0xf9f6e8,
       );
-      surface(finish, "wall");
+      surface(finish, "wall", data.styles?.[room]?.wall);
       if (capture) walls.push({ finish, u, v });
       paint.push({ finish, room, key, color: 0xf9f6e8 });
       box(frame, 8.9, 0.15, 0.69, span, mid);
@@ -305,8 +333,13 @@ export function mount(
       for (const d of [0.08, l - 0.08]) box(frame, 0, 9, 0.66, 0.16, d);
       if (type === "door") {
         box(0xf6f1e5, 7, 2, 0.65);
-        box(oak, 0, 7, 3.1, 0.16, 0.15, -1.55);
-        box(0xe8b45c, 3, 0.22, 0.22, 0.36, 0.16, -2.75);
+        if (data.experimental) {
+          box(oak, 0, 7, 0.14, l - 0.12);
+          box(0xe8b45c, 3, 0.2, 0.28, 0.28, l - 0.4);
+        } else {
+          box(oak, 0, 7, 3.1, 0.16, 0.15, -1.55);
+          box(0xe8b45c, 3, 0.22, 0.22, 0.36, 0.16, -2.75);
+        }
       } else {
         const sill = type === "roll" ? 0 : 2.7;
         if (sill) box(0xf9f6e8, 0, sill, 0.65);
@@ -321,7 +354,7 @@ export function mount(
   for (const { color, geos, painted, room, key, u, v } of groups.values()) {
     const finish = mesh(mergeGeometries(geos), color);
     if (capture) walls.push({ finish, u, v });
-    if (color === 0xf9f6e8) surface(finish, "wall");
+    if (color === 0xf9f6e8) surface(finish, "wall", data.styles?.[room]?.wall);
     if (painted) paint.push({ finish, room, key, color });
     geos.forEach((g) => g.dispose());
   }
@@ -340,7 +373,8 @@ export function mount(
       h = host.clientHeight;
     if (!w || !h) return;
     const r =
-      Math.hypot(data.width, data.depth) * Math.max(0.49, (0.53 * h) / w);
+      (Math.hypot(data.width, data.depth) + (data.stories || 0) * 10.3) *
+      Math.max(0.49, (0.53 * h) / w);
     Object.assign(camera, {
       top: r,
       bottom: -r,
@@ -563,7 +597,12 @@ export function mount(
     },
     furnish({ objects, colors }) {
       for (const { finish, room, key, color } of paint)
-        finish.material.color.set(colors[key] || colors[room] || color);
+        finish.material.color.set(
+          colors[key] ||
+            colors[room] ||
+            (color === 0xf9f6e8 && paints[data.styles?.[room]?.wall]) ||
+            color,
+        );
       for (const group of furniture.splice(objects.length)) discard(group);
       objects.forEach((o, i) => {
         let group = furniture[i];
@@ -689,13 +728,17 @@ export function mount(
       });
       mark();
       for (const m of Object.values(floors))
-        m.userData.badge.hidden = !!objects.length;
+        m.userData.badge.hidden = !!objects.length || !!data.stories;
       if (!capture) draw();
     },
     highlight(id) {
       for (const [key, m] of Object.entries(floors)) {
-        m.material.color.setHex(
-          key === id ? 0x44b686 : id ? 0xd5e0dd : 0xadd4ca,
+        m.material.color.set(
+          key === id
+            ? 0x44b686
+            : id
+              ? 0xd5e0dd
+              : tones[data.styles?.[key]?.floor] || 0xadd4ca,
         );
         m.userData.badge.classList.toggle("selected", key === id);
       }
@@ -705,7 +748,7 @@ export function mount(
         zoom = camera.zoom;
       const target =
         floors[id]?.userData.pos.clone().setY(2) ??
-        new T.Vector3(data.width / 2, 2, data.depth / 2);
+        new T.Vector3(data.width / 2, centerY, data.depth / 2);
       const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
       function focus() {
         const t = instant

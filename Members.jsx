@@ -481,7 +481,7 @@ function ProjectCard({ v, preview, open, copy, busy }) {
     </div>
   );
 }
-function Projects({ user, api, enter }) {
+export function Projects({ user, api, enter, building }) {
   const [data, setData] = useState(),
     [mine, own] = useState([]),
     [shared, list] = useState([]),
@@ -549,9 +549,9 @@ function Projects({ user, api, enter }) {
   return (
     <div className="planPicker">
       <div className="memberHead">
-        <h1>My floorplans</h1>
+        <h1>{building?.name || "My floorplans"}</h1>
         <button onClick={() => dialog.current.showModal()}>
-          <Fa name="plus" /> New floorplan
+          <Fa name="plus" /> {building ? "New design" : "New floorplan"}
         </button>
       </div>
       <dialog ref={dialog}>

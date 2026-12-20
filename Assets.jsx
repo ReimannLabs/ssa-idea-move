@@ -1,3 +1,4 @@
+import { schoolGroups, equipment } from "./equipment.js";
 import React, { useState, useEffect, useRef } from "react";
 import { stock, specs, prices } from "./owned.js";
 import { catalog, parts, inventory } from "./furniture.js";
@@ -272,7 +273,8 @@ export function Stock({ kind, used = 0 }) {
     </span>
   );
 }
-export function Assets({ add, disabled, objects }) {
+export function Assets({ add, disabled, objects, experimental }) {
+  const groups = experimental ? { ...schoolGroups, ...categories } : categories;
   const [owned, zone] = useState(false);
   const { counts } = inventory(objects);
   const belongs = (k) => !!stock[k] === owned;
@@ -306,7 +308,7 @@ export function Assets({ add, disabled, objects }) {
       window.removeEventListener("resize", leave);
     };
   }, []);
-  const sections = Object.entries(categories)
+  const sections = Object.entries(groups)
     .filter(([name]) => !category || name === category)
     .map(([name, kinds]) => [
       name,
@@ -360,8 +362,8 @@ export function Assets({ add, disabled, objects }) {
         }}
       >
         <option value="">All categories</option>
-        {Object.keys(categories)
-          .filter((name) => categories[name].some(belongs))
+        {Object.keys(groups)
+          .filter((name) => groups[name].some(belongs))
           .map((name) => (
             <option key={name}>{name}</option>
           ))}
@@ -412,7 +414,11 @@ export function Assets({ add, disabled, objects }) {
         >
           <AssetIcon key={tip.kind} kind={tip.kind} spin />
           <strong>{catalog[tip.kind][0]}</strong>
-          <p>{notes[tip.kind] || specs[tip.kind]?.[5]}</p>
+          <p>
+            {notes[tip.kind] ||
+              equipment[tip.kind]?.[4] ||
+              specs[tip.kind]?.[5]}
+          </p>
           <small>W × D × H · {size(tip.kind)}</small>
         </div>
       )}

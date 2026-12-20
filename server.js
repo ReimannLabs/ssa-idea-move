@@ -1,3 +1,4 @@
+import { installLab } from "./lab.js";
 import { plannerTelemetry } from "./analytics.js";
 import { installRenders } from "./renders.js";
 import { inventory } from "./inventory.js";
@@ -150,6 +151,7 @@ app.get("/api/admin/space", signed, (req, res) => {
   res.json(row ? JSON.parse(row.plan) : null);
 });
 app.use("/api/admin", authenticated);
+installLab(app, db);
 inventory(app, db, list);
 app.post("/api/admin/space", limit(8), (req, res) => {
   let plan;

@@ -1,3 +1,4 @@
+import { equipment } from "./equipment.js";
 import {
   setupAnalytics,
   pruneAnalytics,
@@ -369,6 +370,7 @@ export function designs(app, db, signed, authenticated) {
           o &&
           typeof o.kind === "string" &&
           Object.hasOwn(catalog, o.kind) &&
+          !Object.hasOwn(equipment, o.kind) &&
           validOptions(o) &&
           [o.x, o.z, o.angle].every(
             (v) => Number.isFinite(v) && Math.abs(v) <= 360,

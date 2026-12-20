@@ -1,6 +1,8 @@
+import { equipment, equipmentParts } from "./equipment.js";
 import { ownedCatalog, ownedParts, specs, tripod } from "./owned.js";
 // Labels, width and depth in feet, finish.
 export const catalog = {
+  ...equipment,
   ...ownedCatalog,
   round: ["Round table · 5 ft", 5, 5, "#d5af7a"],
   mobile: ["Grey rolling table", 6, 2.5, "#939ca1"],
@@ -516,11 +518,7 @@ export function validOptions(o) {
   if (o.kind === "peg" && !["#232627", "#ffffff"].includes(o.color))
     return false;
   if (o.gear === undefined) return o.offset === undefined;
-  if (
-    !surface[o.kind] ||
-    o.gear.length > 16 ||
-    !o.gear.every(machine)
-  )
+  if (!surface[o.kind] || o.gear.length > 16 || !o.gear.every(machine))
     return false;
   const width = dimensions(o)[1],
     offset = o.offset === undefined ? 0 : o.offset;
@@ -551,7 +549,8 @@ export function parts(o) {
           height,
         );
   }
-  if (Object.hasOwn(specs, kind)) ownedParts(o, pieces);
+  if (Object.hasOwn(equipment, kind)) equipmentParts(o, box);
+  else if (Object.hasOwn(specs, kind)) ownedParts(o, pieces);
   else if (paired(kind) && o.count > 1) {
     const pitch = catalog[kind][1];
     for (let j = 0; j < o.count; j++) {

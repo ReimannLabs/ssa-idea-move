@@ -132,3 +132,15 @@ The countertop drawer chest has estimated dimensions of 26.5 × 12 × 14 inches.
 **Additional costs** in Properties covers the whole layout. In Asset tracker it follows the room selection. The Yamaha Arius costs $1,100 per piano. Only items with a listed price contribute to totals. Add future quotes to `prices` in `owned.js` using integer cents per unit.
 
 **Music & media** includes the piano under Purchased and the iMac, RØDECaster Pro, RGB panel and softbox under Owned. Select a work surface before adding an iMac or mixer to it. Without a surface selected, the editor adds a supporting desk. Both lights use an estimated 26-inch tripod footprint and an adjustable overall height of 48–96 inches. The softbox lamp housing is estimated.
+
+## Floorplan (Experimental)
+
+Sign in as coordinator and open **Floorplans → Floorplan (Experimental)** or `/admin#experimental`. The library works before the Idea layout is imported.
+
+1. Choose **New building** or customize the starter. Drag rectangular spaces on the 120 × 80 ft site. The grid marks five feet and movement snaps to one foot. Set exact dimensions, floor finishes and wall styles in the inspector.
+2. Click a wall with the Door or Window tool. A shared wall needs only one opening. Offsets run clockwise from each wall’s starting corner.
+3. Add or copy floors. Each building supports up to ten floors, each with 1–26 spaces. **3D preview** shows the stacked exterior and individual interiors. Stairs are illustrative furniture.
+4. Save to the library, open **Designs**, and create a design. Use the floor selector below the canvas. Each save includes all floors. Stock totals cover the building. Renders use the current floor or selected room.
+5. Use **Edit a copy** for structural revisions. Existing designs retain their layout. Remove design projects before deleting a building.
+
+The library uses separate SQLite tables in the existing app data volume. It has no member or public proposal routes. A render image becomes public only if the coordinator explicitly shares its link. The planning model does not evaluate structural support, accessibility or code compliance.

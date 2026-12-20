@@ -1,0 +1,151 @@
+.labHome {
+  max-width: 1500px;
+  margin: auto;
+}
+.labCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+.labCards article,
+.labStudio aside,
+.labStudio main {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  min-width: 0;
+}
+.labCards h2 {
+  margin: 16px 0 6px;
+  font-size: 20px;
+}
+.labCards p,
+.labHome > p,
+.labHint {
+  font-size: 14px;
+  color: #47645b;
+}
+.labHome svg[aria-label="Building plan"] {
+  display: block;
+  width: 100%;
+  background: #fbfcfa;
+  border-radius: 8px;
+  color: #17392e;
+  fill: currentColor;
+  user-select: none;
+}
+.labCards svg {
+  height: 190px;
+}
+.labBuilder header,
+.labTools,
+.labHint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.labBuilder header input {
+  flex: 1;
+  min-width: 160px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.labStudio {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 238px;
+  gap: 14px;
+  align-items: start;
+}
+.labStudio aside {
+  display: grid;
+  gap: 14px;
+  max-height: 77vh;
+  overflow: auto;
+}
+.labStudio h3 {
+  margin: 0;
+}
+.labStudio label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+}
+.labStudio input,
+.labStudio select {
+  min-width: 0;
+  width: 100%;
+}
+.labStudio .labTools button,
+.labCards button {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.labHint {
+  justify-content: space-between;
+  margin: 12px 0 18px;
+  font-size: 13px;
+}
+.labHint strong,
+.labHome [role="alert"] {
+  color: #96361c;
+}
+.labStudio svg[aria-label] {
+  cursor: crosshair;
+  touch-action: none;
+  margin-top: 14px;
+  max-height: 61vh;
+}
+.labDimensions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.labPreview {
+  position: fixed;
+  inset: 0;
+  background: white;
+  padding: 24px;
+  z-index: 1000;
+  overflow: auto;
+}
+.roomStrip[data-lab] {
+  justify-content: safe center;
+  overflow-x: auto;
+}
+.roomStrip[data-lab] > * {
+  flex: none;
+  white-space: nowrap;
+}
+.roomStrip[data-lab] select {
+  position: sticky;
+  left: 0;
+  width: 110px;
+  background: white;
+  z-index: 1;
+}
+@media (max-width: 930px) {
+  .labStudio {
+    grid-template-columns: 1fr;
+  }
+  .labStudio aside {
+    max-height: none;
+  }
+  .labStudio main {
+    padding: 9px;
+  }
+}
+.labStudio label {
+  margin: 0;
+}
+.labPreview .labTools {
+  margin: 12px 0;
+}
+.labPreview .studio aside {
+  overflow: auto;
+}

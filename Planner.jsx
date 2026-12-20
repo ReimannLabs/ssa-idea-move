@@ -8,8 +8,7 @@ import {
 import React, { useState, useEffect, useRef } from "react";
 import { conflict } from "./collision.js";
 import { dimensions, parts } from "./furniture.js";
-const base = "/api/admin/designs";
-async function request(path = base, body) {
+async function request(path, body) {
   const res = await fetch(
     path,
     body
@@ -29,7 +28,28 @@ async function request(path = base, body) {
   return res.json();
 }
 const empty = { name: "Untitled design", objects: [], colors: {} };
-export function usePlan(shared, data, active) {
+export function usePlan(shared, data, active, building, floor = 0) {
+  const prefix = building ? "/api/admin/lab/" + building.id : "/api/admin";
+  const base = prefix + "/designs",
+    storageKey = building ? "lab-" + building.id : "activeSpaceProject";
+  function snapshotLevels(p) {
+    return building?.levels.map((_, i) =>
+      i === floor
+        ? { objects: p.objects, colors: p.colors }
+        : p.levels?.[i] || { objects: [], colors: {} },
+    );
+  }
+  function switchFloor(next) {
+    if (!building || busy) return;
+    const levels = snapshotLevels(live.current);
+    history.current = { past: [], future: [] };
+    pick(-1);
+    endDrag();
+    // Attach mounted items only after the destination geometry has loaded.
+    live.current = { ...live.current, levels, ...levels[next] };
+    set(live.current);
+  }
+
   const [grid, setGrid] = useState(shared ? 0 : 1),
     [walls, setWalls] = useState(!shared);
   const [plan, set] = useState(shared || empty),
@@ -58,8 +78,7 @@ export function usePlan(shared, data, active) {
   }, [list]);
   const project = projects.find((p) => p.file === plan.file);
   useEffect(() => {
-    if (!shared && plan.file)
-      sessionStorage.setItem("activeSpaceProject", plan.file);
+    if (!shared && plan.file) sessionStorage.setItem(storageKey, plan.file);
   }, [plan.file, shared]);
 
   function pick(i) {
@@ -115,7 +134,7 @@ export function usePlan(shared, data, active) {
   }, [data]);
   function load(p) {
     history.current = { past: [], future: [] };
-    replace(p);
+    replace(p.levels ? { ...p, ...p.levels[floor] } : p);
     pick(-1);
     mark(false);
     warn("");
@@ -123,12 +142,11 @@ export function usePlan(shared, data, active) {
   useEffect(() => {
     if (shared) return;
     let gone = false;
-    request()
+    request(base)
       .then(async (rows) => {
         const last =
-          rows.find(
-            (v) => v.file === sessionStorage.getItem("activeSpaceProject"),
-          ) || rows[0];
+          rows.find((v) => v.file === sessionStorage.getItem(storageKey)) ||
+          rows[0];
         const recent = last ? await request(base + "/" + last.id) : empty;
         if (!gone) {
           reload(rows);
@@ -241,8 +259,9 @@ export function usePlan(shared, data, active) {
     const meta = await request(base, {
       name: snapshot.name.trim() || empty.name,
       file: snapshot.file,
-      objects: snapshot.objects,
-      colors: snapshot.colors,
+      ...(building
+        ? { levels: snapshotLevels(snapshot) }
+        : { objects: snapshot.objects, colors: snapshot.colors }),
     });
     meta.pending = 0;
     meta.shared = 0;
@@ -273,7 +292,12 @@ export function usePlan(shared, data, active) {
     return run("Loading", async () => {
       if (dirty) await flush();
       const { objects, colors } = copy ? live.current : empty;
-      const first = { name: title, objects, colors };
+      const first = {
+        name: title,
+        objects,
+        colors,
+        levels: snapshotLevels(copy ? live.current : empty),
+      };
       const meta = await persist(first);
       load({ ...first, ...meta });
     });
@@ -288,7 +312,8 @@ export function usePlan(shared, data, active) {
           ? await request(base + "/" + next.versions[0].id)
           : empty;
       const result = await request(
-        "/api/admin/space-projects/" + project.file,
+        (building ? prefix + "/projects/" : "/api/admin/space-projects/") +
+          project.file,
         {
           action,
           title,
@@ -346,6 +371,7 @@ export function usePlan(shared, data, active) {
   }
   return {
     plan,
+    switchFloor,
     projects,
     project,
     create,

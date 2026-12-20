@@ -95,6 +95,54 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
     await alice("admin/" + path, undefined, 403);
   await guest("community", undefined, 401);
   const draft = { name: "Studio", objects: [], colors: {} };
+  const root = "admin/lab";
+  await guest(root, undefined, 401);
+  await alice(root, undefined, 403);
+  const level = {
+    site: "Lawn",
+    rooms: [
+      {
+        name: "Office",
+        x: 0,
+        y: 0,
+        w: 20,
+        h: 12,
+        wall: "block",
+        floor: "carpet",
+        openings: [],
+      },
+    ],
+  };
+  const building = { name: "Test building", levels: [level, level] };
+  await alice(root, building, 403);
+  await admin(root, { ...building, levels: [] }, 400);
+  const library = root + "/" + (await admin(root, building)).id;
+  const lab = library + "/designs";
+  const wc = { kind: "wc", x: 4, z: 3, color: "#ffffff", angle: 0 };
+  const furnished = { ...draft, objects: [wc] };
+  await admin(designs, furnished, 400);
+  const design = { name: "Lab only", levels: [draft, furnished] };
+  await admin(lab, { ...design, levels: [draft] }, 400);
+  const v1 = await admin(lab, design);
+  const v2 = await admin(lab, { ...design, file: v1.file });
+  assert.equal(v2.version, 2);
+  assert.deepEqual((await admin(lab + "/" + v2.id)).levels, design.levels);
+  await alice(lab + "/" + v2.id, undefined, 403);
+  await admin("community/" + v2.id, undefined, 404);
+  await guest("designs/" + v2.id, undefined, 404);
+  assert.deepEqual(await admin(designs), []);
+  await admin(library, undefined, 409, "DELETE");
+  await admin(
+    library + "/projects/" + v1.file,
+    { latest: v1.id, action: "delete" },
+    409,
+  );
+  await admin(library + "/projects/" + v1.file, {
+    latest: v2.id,
+    action: "delete",
+  });
+  await admin(library, undefined, 200, "DELETE");
+  assert.deepEqual(await admin(root), []);
   const first = await alice(designs, draft);
   const own = designs + "/" + first.id,
     view = "community/" + first.id,
