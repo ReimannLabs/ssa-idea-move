@@ -14,6 +14,7 @@ export function schema(q) {
   const { label, section, type, required, icon } = q;
   const item = {
     label,
+    description: q.description,
     section,
     type,
     required,
@@ -74,7 +75,10 @@ export function Settings({ q, change }) {
           />
         </label>
       )}
-      {["choice", "multi", "rank", "grid"].includes(q.type) && (
+      {["choice", "multi"].includes(q.type) && (
+        <OptionRows q={q} change={change} />
+      )}
+      {["rank", "grid"].includes(q.type) && (
         <label>
           {q.type === "rank"
             ? "Items to rank"
@@ -288,6 +292,68 @@ export function VisualPicker({ value, title, onChange }) {
     </div>
   );
 }
+function OptionRows({ q, change }) {
+  const options = (q.options ?? "\n").split("\n");
+  while (options.length < 2) options.push("");
+  const update = (next) =>
+    change(editOptions({ ...q, options: options.join("\n") }, next.join("\n")));
+  return (
+    <div className="optionRows">
+      {options.map((label, i) => {
+        const media = q.choiceMedia?.find((m) => m.label === label.trim());
+        return (
+          <div className="row" key={i}>
+            <input
+              type={q.type === "multi" ? "checkbox" : "radio"}
+              disabled
+              aria-hidden="true"
+            />
+            {media && <SurveyVisual value={media} selected={false} />}
+            <input
+              type="text"
+              aria-label={"Option " + (i + 1)}
+              placeholder={"Option " + (i + 1)}
+              required
+              maxLength={300}
+              value={label}
+              onChange={(e) =>
+                update(options.map((v, j) => (i === j ? e.target.value : v)))
+              }
+            />
+            {options.length > 2 && (
+              <button
+                type="button"
+                className="outline"
+                aria-label={"Remove option " + (i + 1)}
+                onClick={() => update(options.filter((_, j) => i !== j))}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        className="outline"
+        onClick={() => update([...options, ""])}
+      >
+        + Add option
+      </button>
+      <details>
+        <summary>Edit choices in bulk</summary>
+        <label>
+          Choices (one per line)
+          <textarea
+            maxLength={2000}
+            value={q.options || ""}
+            onChange={(e) => change(editOptions(q, e.target.value))}
+          />
+        </label>
+      </details>
+    </div>
+  );
+}
 export function ChoiceEditor({ q, change }) {
   const labels = [...new Set(clean(q.options)?.split("\n").filter(Boolean))];
   if (!["choice", "multi"].includes(q.type) || !labels.length) return null;
@@ -330,7 +396,9 @@ export function ChoiceRow({ q, label, selected, children }) {
     </label>
   );
 }
+export const MediaPath = React.createContext("/api/media/");
 export function SurveyVisual({ value, selected }) {
+  const path = React.useContext(MediaPath);
   const [hover, setHover] = React.useState(false),
     [playing, play] = React.useState(false);
   const choice = selected !== undefined;
@@ -339,7 +407,7 @@ export function SurveyVisual({ value, selected }) {
       <img
         className={choice ? "answerPhoto" : "squarePrompt"}
         alt=""
-        src={"/api/media/" + value.image}
+        src={path + value.image}
       />
     );
   if (!value.asset) return null;

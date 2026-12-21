@@ -1,3 +1,4 @@
+import { Support } from "./Support.jsx";
 import React, { useEffect, useState } from "react";
 import { dimensions } from "./furniture.js";
 import { layout, Space } from "./Space.jsx";
@@ -779,10 +780,16 @@ export function MemberHome({ api, user }) {
             <Fa name="cube" /> Floorplans
           </button>
           <button
-            aria-current={settings ? "page" : undefined}
+            aria-current={settings === true ? "page" : undefined}
             onClick={() => setSettings(true)}
           >
             <Fa name="user-gear" /> Account settings
+          </button>
+          <button
+            aria-current={settings === "requests" ? "page" : undefined}
+            onClick={() => setSettings("requests")}
+          >
+            <Fa name="lightbulb" /> Feature requests
           </button>
         </nav>
         <button
@@ -796,7 +803,9 @@ export function MemberHome({ api, user }) {
         </button>
       </aside>
       <div className="memberContent">
-        {settings ? (
+        {settings === "requests" ? (
+          <Support api={api} />
+        ) : settings ? (
           <Profile user={profile} api={api} update={update} />
         ) : (
           <Floorplans api={api} user={profile} />

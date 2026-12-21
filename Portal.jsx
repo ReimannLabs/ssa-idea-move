@@ -374,14 +374,19 @@ export function Policy({ privacy }) {
             Shared versions show your username and layout to signed-in members.
             Review requests give the coordinator access to the submitted
             version. Published versions and their screen images are public. New
-            versions start private.
+            versions start private. Feature requests include your username. The
+            coordinator can export and archive them. Avoid including sensitive
+            information.
           </p>
           <h2>Usage and storage</h2>
           <p>
-            The app keeps daily totals for page views, visible time, requests,
-            errors, response sizes and storage for 30 days. We count broad
-            device, browser, referral and navigation categories. To estimate
-            return visits, we store random browser and session keys locally. The
+            For 30 days, we keep technical error records with timestamps, error
+            types, page or route names, code locations and release identifiers.
+            The coordinator can export these for troubleshooting. The app keeps
+            daily totals for page views, visible time, requests, errors,
+            response sizes and storage for 30 days. We count broad device,
+            browser, referral and navigation categories. To estimate return
+            visits, we store random browser and session keys locally. The
             browser key rotates after 30 days and the session changes after 30
             minutes of inactivity. We skip these keys when Global Privacy
             Control or Do Not Track is enabled. The server stores hashed keys

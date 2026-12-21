@@ -19,6 +19,8 @@ export function validQuestion(q) {
   if (
     !q ||
     !valid(q.label, 300) ||
+    (q.description !== undefined &&
+      (typeof q.description !== "string" || q.description.length > 1500)) ||
     typeof q.required !== "boolean" ||
     typeof q.section !== "string" ||
     q.section.length > 80 ||

@@ -1,0 +1,211 @@
+.support {
+  max-width: 900px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.support h1 {
+  font-size: 26px;
+}
+.ticket,
+.formOptions {
+  padding: 20px;
+  background: white;
+  border: 1px solid #d8e5de;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.ticket strong,
+.buildBar strong {
+  font-size: 14px;
+  color: #086441;
+}
+.ticket small,
+.ticket code {
+  color: #50675e;
+}
+.ticket code {
+  display: block;
+  padding: 10px 0;
+}
+.ticket h3 {
+  margin: 12px 0 6px;
+}
+.supportBar {
+  margin: 20px 0;
+}
+.supportBar input[type="search"] {
+  flex: 1;
+  min-width: min(220px, 100%);
+}
+.dashboard .workspace > section > .editForm.form {
+  max-width: 810px;
+  background: #f4f8f6;
+  border-radius: 18px;
+  padding: clamp(12px, 3vw, 30px);
+  border-top: 7px solid #05613e;
+}
+.editForm.form > label:first-of-type input {
+  font:
+    600 27px "Roboto Slab Variable",
+    serif;
+}
+.editForm.form input.questionLine {
+  font-size: 21px;
+  font-weight: 600;
+}
+.editForm.form input:is([name="title"], .questionLine),
+.editForm.form textarea[aria-label="Question description"],
+.editForm.form textarea[name="text"] {
+  border: 0;
+  border-bottom: 1px solid #cadad2;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 8px 0;
+  resize: vertical;
+}
+.workspace .editForm.form > fieldset {
+  background: white;
+  border: 1px solid #d0dfd7;
+  border-left: 5px solid #d0dfd7;
+  border-radius: 14px;
+  padding: 22px;
+  margin: 28px 0 18px;
+  transition: border-color 0.18s;
+}
+.workspace .editForm.form > fieldset:focus-within {
+  border-left-color: #08764d;
+}
+.workspace .editForm.form legend {
+  background: #e2f1ea;
+  color: #075239;
+  font:
+    600 14px Roboto,
+    sans-serif;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+.questionHeader {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+}
+.editForm.form label {
+  font-size: 14px;
+  color: #425a50;
+  min-width: 0;
+}
+.questionTools {
+  margin: 16px 0;
+  border-block: 1px solid #def0e7;
+  padding: 10px 0;
+}
+.questionTools summary {
+  cursor: pointer;
+  color: #096041;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 8px;
+}
+.workspace .editForm.form fieldset.responseSample {
+  border: 0;
+  padding: 0;
+  margin: 16px 0;
+  background: transparent;
+  min-width: 0;
+}
+.responseSample .option {
+  border: 1px solid #dce7e1;
+  border-radius: 10px;
+}
+.responseSample input[type="radio"] {
+  width: 18px;
+}
+.buildBar {
+  position: sticky;
+  top: 66px;
+  z-index: 3;
+  background: #f4f8f6;
+  padding: 10px 0;
+}
+.trial {
+  width: min(760px, 96vw);
+  max-height: 92dvh;
+  border: 0;
+  background: #f4f8f6;
+  border-radius: 18px;
+  color: inherit;
+  padding: clamp(12px, 3vw, 24px);
+}
+.trial::backdrop {
+  background: #032c20a6;
+}
+.trial .survey {
+  margin-bottom: 0;
+}
+body:has(.trial[open]) {
+  overflow: hidden;
+}
+@media (max-width: 620px) {
+  .questionHeader {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .workspace .editForm.form > fieldset {
+    padding: 12px;
+  }
+  .ticket {
+    padding: 14px;
+  }
+}
+.editForm.form textarea {
+  min-height: 54px;
+}
+.editForm.form .questionHeader label {
+  margin: 0;
+}
+.editForm.form .questionHeader :is(input, select) {
+  height: 46px;
+  margin: 6px 0 0;
+}
+.editForm.form .optionRows .row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0;
+  border-color: transparent;
+  border-bottom-color: #ccdcd6;
+  border-radius: 0;
+  padding: 8px;
+}
+.editForm.form .optionRows input[type="radio"] {
+  width: 18px;
+  height: 18px;
+}
+.optionRows summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: #095e40;
+  padding: 10px 0;
+}
+.optionRows > button {
+  margin: 12px 0 4px;
+}
+.optionRows .row {
+  flex-wrap: nowrap;
+}
+.editForm.form .buildBar {
+  top: 0;
+}
+.editForm.form > fieldset {
+  scroll-margin-top: 90px;
+}
+.editForm.form .questionHeader select {
+  padding: 8px 12px;
+}
+.editForm.form .questionHeader input:not([type="checkbox"]) {
+  margin: 6px 0 0;
+}
+.editForm.form fieldset {
+  min-inline-size: 0;
+}

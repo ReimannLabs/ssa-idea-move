@@ -185,11 +185,40 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await fill("text", "internal");
   await click("Save");
   await page.getByText("internal").waitFor();
+  async function exportRecords() {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Export JSON/ }).click();
+    return JSON.parse(readFileSync(await (await pending).path(), "utf8"))
+      .records;
+  }
+  await click("Feature requests");
+  await click("New request");
+  await page.getByLabel("Title", { exact: true }).fill("Room filters");
+  await page.getByLabel("Description", { exact: true }).fill("Filter by room");
+  await click("Submit request");
+  await page.getByText("Room filters", { exact: true }).waitFor();
+  assert.equal((await exportRecords())[0].title, "Room filters");
+  await click("Complete and archive");
+  await page.getByText("No requests here yet.").waitFor();
+  await click("Archive");
+  await click("Restore");
+  await page.getByText("No requests here yet.").waitFor();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new ErrorEvent("error", { error: new TypeError("private message") }),
+    ),
+  );
+  await click("Errors");
+  await page.getByText("Browser · TypeError").first().waitFor();
+  assert.ok(!JSON.stringify(await exportRecords()).includes("private message"));
   await click("Surveys");
   await click("New survey");
   await fill("title", "Space");
   await fill("text", "Ideas");
   await page.getByLabel("Question text").fill("What matters?");
+  await page
+    .getByLabel("Question description")
+    .fill("Describe your ideal room.");
   await page.getByLabel("Survey header image").setInputFiles(testPhoto);
   await page.locator(".picture img").first().waitFor();
   await page.getByText("Question images").click();
@@ -203,7 +232,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Add question");
   await page.getByLabel("Question text").last().fill("Which space?");
   await page.getByLabel("Answer format").last().selectOption("choice");
-  await page.getByLabel(/Choices/).fill("Studio\nLibrary");
+  await page.getByLabel("Option 1", { exact: true }).fill("Studio");
+  await page.getByLabel("Option 2", { exact: true }).fill("Library");
   await page.getByText("Choice images", { exact: true }).click();
   await page.locator("summary").filter({ hasText: "Studio" }).click();
   await page.getByLabel("Studio image asset").selectOption("computer");
@@ -213,6 +243,21 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     .setInputFiles(testPhoto);
   await click("Use crop");
   await page.locator(".picture img").nth(3).waitFor();
+  let submitted = false;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/respond")) submitted = true;
+  });
+  await click("Preview survey");
+  const trial = page.locator(".trial");
+  await trial.getByText("Describe your ideal room.").waitFor();
+  await trial.locator(".squarePrompt").evaluate((img) => img.decode());
+  await trial.locator("textarea").fill("Trial");
+  await click("Next");
+  await trial.getByLabel("Studio").check();
+  await click("Finish preview");
+  await trial.getByText("Preview complete").waitFor();
+  await click("Back to editor");
+  assert.equal(submitted, false);
   await click("Save");
   await page.getByText("Edit").waitFor();
   assert.deepEqual(await (await fetch(base + "/api/public")).json(), []);
@@ -382,7 +427,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await fill("pin", "0123");
   for (const [i, type] of ["scale", "multi", "rank", "grid"].entries()) {
     if (i) await click("Add question");
-    const field = page.locator("fieldset").last();
+    const field = page.locator(".editForm.form > fieldset").last();
     await field
       .getByLabel("Question text")
       .fill(
@@ -394,6 +439,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
         ][i],
       );
     await field.getByLabel("Answer format").selectOption(type);
+    if (type === "multi") await field.getByText("Edit choices in bulk").click();
     if (!i) {
       await field.getByText(/Question icon/).click();
       await field.getByLabel("Search icons").fill("star");

@@ -1,3 +1,4 @@
+import { installSupport } from "./support.js";
 import { installLab } from "./lab.js";
 import { plannerTelemetry } from "./analytics.js";
 import { installRenders } from "./renders.js";
@@ -47,6 +48,21 @@ function save(kind, body, id = randomUUID()) {
 const app = express();
 app.disable("x-powered-by");
 const metrics = usage(app, db, dir);
+app.use((req, res, next) => {
+  res.once("finish", () => {
+    if (
+      res.statusCode >= 400 &&
+      !res.locals.reported &&
+      !(res.statusCode === 401 && req.route?.path === "/api/session")
+    )
+      report(
+        "HTTP",
+        String(res.statusCode),
+        req.method + " " + (req.route?.path || "unmatched"),
+      );
+  });
+  next();
+});
 app.use((req, res, next) => {
   res.set({
     "Content-Security-Policy":
@@ -135,6 +151,7 @@ app.post("/api/respond", limit(150), (req, res) => {
   res.json({ ok: true });
 });
 const { signed, authenticated } = accounts(app, db, limit);
+const report = installSupport(app, db, signed, authenticated, limit);
 metrics(authenticated, limit);
 plannerTelemetry(app, db, signed, limit);
 designs(app, db, signed, authenticated);
@@ -325,6 +342,26 @@ app.delete("/api/admin/:id", (req, res) => {
 app.use("/api", (req, res) => res.sendStatus(404));
 app.use(express.static("dist"));
 app.get("/{*path}", (req, res) => res.sendFile(resolve("dist/index.html")));
+app.use((err, req, res, next) => {
+  res.locals.reported = true;
+  const frame = String(err.stack || "").match(
+    /\/(server|accounts|studio|space|boards|analytics|inventory|renders|support|questions|planning)\.js:(\d+):(\d+)/,
+  );
+  report(
+    "Server",
+    [
+      "TypeError",
+      "SyntaxError",
+      "RangeError",
+      "ReferenceError",
+      "MulterError",
+    ].includes(err.name)
+      ? err.name
+      : "Error",
+    (req.route?.path || "request") + (frame ? " · " + frame[0] : ""),
+  );
+  next(err);
+});
 app.use((err, req, res, next) =>
   fail(
     res,

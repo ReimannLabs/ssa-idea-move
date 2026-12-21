@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { MediaPath } from "./Fields.jsx";
+import { Support } from "./Support.jsx";
 import { Files as FileBrowser } from "./Files.jsx";
 import { Lab } from "./Lab.jsx";
 import { Accounts, Community, MemberHome, Floorplans } from "./Members.jsx";
@@ -25,7 +28,7 @@ import {
   schema,
 } from "./Fields.jsx";
 import { Fa, Picker } from "./Icons.jsx";
-import { validAnswer } from "./questions.js";
+import { validQuestion, validAnswer } from "./questions.js";
 import { Review, LiveLink, Live, groupId } from "./SurveyReview.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -279,7 +282,77 @@ const question = (q) =>
   typeof q === "string"
     ? { label: q, type: "long", required: true, section: "" }
     : q;
+function AnswerControls({ q, field }) {
+  return ["grid", "multi", "scale", "rank"].includes(q.type) ? (
+    <Answer
+      q={q}
+      value={field.value}
+      change={(value) => field.onChange({ target: { value } })}
+    />
+  ) : q.type === "choice" ? (
+    q.options.split("\n").map((v) => (
+      <ChoiceRow key={v} q={q} label={v} selected={field.value === v}>
+        <input
+          {...field}
+          type="radio"
+          name="answer"
+          value={v}
+          checked={field.value === v}
+        />{" "}
+      </ChoiceRow>
+    ))
+  ) : q.type === "short" ? (
+    <input {...field} aria-label={q.label} maxLength={300} />
+  ) : (
+    <textarea {...field} aria-label={q.label} maxLength={3000} />
+  );
+}
+function Trial({ item, close }) {
+  const ref = React.useRef(null);
+  useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  return createPortal(
+    <dialog
+      ref={ref}
+      aria-label="Survey preview"
+      className="trial"
+      onCancel={close}
+      onSubmit={(e) => e.stopPropagation()}
+    >
+      <div className="row spread">
+        <strong>Preview · Answers won’t be saved</strong>
+        <button type="button" className="outline" onClick={close}>
+          Back to editor
+        </button>
+      </div>
+      <Survey item={item} preview />
+    </dialog>,
+    document.body,
+  );
+}
 function Builder({ initial, locked, cover }) {
+  const [trial, preview] = useState(null),
+    [error, warn] = useState("");
+  function test(e) {
+    const form = e.currentTarget.form;
+    const questions = rows.map(schema);
+    const invalid = questions.findIndex((q) => !validQuestion(q));
+    if (invalid >= 0)
+      return warn(
+        "Check question " +
+          (invalid + 1) +
+          ". Enter the prompt, distinct choices and valid limits for the selected format.",
+      );
+    warn("");
+    preview({
+      questions,
+      title: form.elements.title.value || "Untitled survey",
+      text: form.elements.text.value,
+      banner,
+      requiresCode: protect,
+    });
+  }
   const [banner, image] = useState(cover);
   const [protect, toggle] = useState(!!locked);
   const [rows, set] = useState(() => (initial || [""]).map(question));
@@ -298,137 +371,192 @@ function Builder({ initial, locked, cover }) {
   }
   return (
     <>
-      <Picture title="Survey header image" value={banner} onChange={image} />
-      <input type="hidden" name="banner" value={banner || ""} />
-      <label>
-        <input
-          type="checkbox"
-          name="protect"
-          checked={protect}
-          onChange={(e) => toggle(e.target.checked)}
-        />{" "}
-        Require a four-digit code to submit
-      </label>
-      {protect && (
-        <label>
-          {locked ? "Replace code (leave blank to keep it)" : "Survey code"}
-          <input
-            name="pin"
-            autoComplete="off"
-            required={!locked}
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            maxLength={4}
+      <MediaPath.Provider value="/api/admin/media/">
+        <div className="row spread buildBar">
+          <strong>{rows.length} of 10 questions</strong>
+          <button type="button" onClick={test}>
+            <Fa name="eye" />
+            Preview survey
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {trial && <Trial item={trial} close={() => preview(null)} />}
+        <div className="formOptions">
+          <Picture
+            title="Survey header image"
+            value={banner}
+            onChange={image}
           />
-        </label>
-      )}
-      <input
-        type="hidden"
-        name="schema"
-        value={JSON.stringify(rows.map(schema))}
-      />
-      {rows.map((q, i) => (
-        <fieldset key={i}>
-          <legend>Question {i + 1}</legend>
-          <details>
-            <summary>Question images</summary>
-            <Picture
-              title="Section heading image"
-              value={q.heading}
-              onChange={(heading) => change(i, { heading })}
-            />
-            <VisualPicker
-              title="Question image"
-              value={q}
-              onChange={(patch) => change(i, patch)}
-            />
-          </details>
+          <input type="hidden" name="banner" value={banner || ""} />
           <label>
-            Section name (optional)
             <input
-              value={q.section}
-              maxLength={80}
-              onChange={(e) => change(i, { section: e.target.value })}
-            />
+              type="checkbox"
+              name="protect"
+              checked={protect}
+              onChange={(e) => toggle(e.target.checked)}
+            />{" "}
+            Require a four-digit code to submit
           </label>
-          <label>
-            Question text
-            <input
-              required
-              maxLength={300}
-              value={q.label}
-              onChange={(e) => change(i, { label: e.target.value })}
-            />
-          </label>
-          <label>
-            Answer format
-            <select
-              value={q.type}
-              onChange={(e) => change(i, { type: e.target.value })}
-            >
-              <option value="long">Paragraph</option>
-              <option value="short">Short answer</option>
-              <option value="choice">Single choice</option>
-              <option value="multi">Multiple choice</option>
-              <option value="scale">Number scale</option>
-              <option value="rank">Rank items</option>
-              <option value="grid">Grid</option>
-            </select>
-          </label>
-          <Settings q={q} change={(patch) => change(i, patch)} />
-          <ChoiceEditor q={q} change={(patch) => change(i, patch)} />
-          <Picker value={q.icon} onPick={(icon) => change(i, { icon })} />
-          <div className="row">
+          {protect && (
             <label>
+              {locked ? "Replace code (leave blank to keep it)" : "Survey code"}
               <input
-                type="checkbox"
-                checked={q.required}
-                onChange={(e) => change(i, { required: e.target.checked })}
-              />{" "}
-              Required
+                name="pin"
+                autoComplete="off"
+                required={!locked}
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+              />
             </label>
-            <button
-              type="button"
-              className="outline"
-              disabled={!i}
-              aria-label="Move up"
-              onClick={() => move(i, i - 1)}
-            >
-              <ArrowUp />
-            </button>
-            <button
-              type="button"
-              className="outline"
-              disabled={i === rows.length - 1}
-              aria-label="Move down"
-              onClick={() => move(i, i + 1)}
-            >
-              <ArrowDown />
-            </button>
-            <button
-              type="button"
-              className="outline"
-              disabled={rows.length === 1}
-              onClick={() => set(rows.filter((_, j) => j !== i))}
-            >
-              Remove
-            </button>
-          </div>
-        </fieldset>
-      ))}
-      <button
-        type="button"
-        className="outline"
-        disabled={rows.length >= 10}
-        onClick={() => set([...rows, question("")])}
-      >
-        <Plus />
-        Add question
-      </button>
+          )}
+        </div>
+        <input
+          type="hidden"
+          name="schema"
+          value={JSON.stringify(rows.map(schema))}
+        />
+        {rows.map((q, i) => (
+          <fieldset key={i}>
+            <legend>Question {i + 1}</legend>
+            {q.heading && (
+              <img
+                className="surveyBanner"
+                alt=""
+                src={"/api/admin/media/" + q.heading}
+              />
+            )}
+            <div className="questionHeader">
+              <label>
+                Section name (optional)
+                <input
+                  value={q.section}
+                  maxLength={80}
+                  onChange={(e) => change(i, { section: e.target.value })}
+                />
+              </label>
+              <label>
+                Answer format
+                <select
+                  value={q.type}
+                  onChange={(e) => change(i, { type: e.target.value })}
+                >
+                  <option value="long">Paragraph</option>
+                  <option value="short">Short answer</option>
+                  <option value="choice">Single choice</option>
+                  <option value="multi">Multiple choice</option>
+                  <option value="scale">Number scale</option>
+                  <option value="rank">Rank items</option>
+                  <option value="grid">Grid</option>
+                </select>
+              </label>
+            </div>{" "}
+            <label>
+              {q.icon && <Fa name={q.icon} />} Question text
+              <input
+                placeholder="Ask a question"
+                className="questionLine"
+                required
+                maxLength={300}
+                value={q.label}
+                onChange={(e) => change(i, { label: e.target.value })}
+              />
+            </label>
+            <textarea
+              aria-label="Question description"
+              placeholder="Add a description (optional)"
+              rows={2}
+              maxLength={1500}
+              value={q.description || ""}
+              onChange={(e) => change(i, { description: e.target.value })}
+            />
+            <SurveyVisual value={q} />
+            <Settings q={q} change={(patch) => change(i, patch)} />
+            {!["choice", "multi"].includes(q.type) &&
+              validQuestion({ ...schema(q), label: "Sample" }) && (
+                <fieldset className="responseSample" disabled inert={true}>
+                  <AnswerControls
+                    q={schema(q)}
+                    field={{
+                      value: "",
+                      onChange: () => {},
+                      placeholder:
+                        q.type === "long" ? "Long answer" : "Short answer",
+                    }}
+                  />
+                </fieldset>
+              )}
+            <div className="questionTools">
+              {" "}
+              <details>
+                <summary>Question images</summary>
+                <Picture
+                  title="Section heading image"
+                  value={q.heading}
+                  onChange={(heading) => change(i, { heading })}
+                />
+                <VisualPicker
+                  title="Question image"
+                  value={q}
+                  onChange={(patch) => change(i, patch)}
+                />
+              </details>
+              <ChoiceEditor q={q} change={(patch) => change(i, patch)} />
+              <Picker value={q.icon} onPick={(icon) => change(i, { icon })} />
+            </div>
+            <div className="row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={q.required}
+                  onChange={(e) => change(i, { required: e.target.checked })}
+                />{" "}
+                Required
+              </label>
+              <button
+                type="button"
+                className="outline"
+                disabled={!i}
+                aria-label="Move up"
+                onClick={() => move(i, i - 1)}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                type="button"
+                className="outline"
+                disabled={i === rows.length - 1}
+                aria-label="Move down"
+                onClick={() => move(i, i + 1)}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                type="button"
+                className="outline"
+                disabled={rows.length === 1}
+                onClick={() => set(rows.filter((_, j) => j !== i))}
+              >
+                Remove
+              </button>
+            </div>
+          </fieldset>
+        ))}
+        <button
+          type="button"
+          className="outline"
+          disabled={rows.length >= 10}
+          onClick={() => set([...rows, question("")])}
+        >
+          <Plus />
+          Add question
+        </button>
+      </MediaPath.Provider>
     </>
   );
 }
-function Survey({ item }) {
+function Survey({ item, preview = false }) {
+  const media = React.useContext(MediaPath);
   const [code, setCode] = useState("");
   const [done, set] = useState(false),
     [busy, wait] = useState(false),
@@ -454,6 +582,7 @@ function Survey({ item }) {
         }[q.type] || "Please answer this question.",
       );
     if (!last) return advance(1);
+    if (preview) return set(true);
     wait(true);
     try {
       await api("respond", { id: item.id, answers, code });
@@ -480,6 +609,23 @@ function Survey({ item }) {
     if (visited.current) prompt.current?.focus();
     visited.current = true;
   }, [step, done]);
+  if (done && preview)
+    return (
+      <div className="receipt" role="status">
+        <h2>Preview complete</h2>
+        <p>No answers were submitted.</p>
+        <button
+          type="button"
+          onClick={() => {
+            go(0);
+            write(item.questions.map(() => ""));
+            set(false);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
   return done ? (
     <div className="receipt" role="status">
       <CheckCircle2 size={42} />
@@ -494,11 +640,7 @@ function Survey({ item }) {
   ) : (
     <form className="survey" onSubmit={submit}>
       {item.banner && (
-        <img
-          className="surveyBanner"
-          alt=""
-          src={"/api/media/" + item.banner}
-        />
+        <img className="surveyBanner" alt="" src={media + item.banner} />
       )}
       <h1>{item.title}</h1>
       <p className="copy">{item.text}</p>
@@ -518,37 +660,16 @@ function Survey({ item }) {
         </>
       )}
       {q.heading && (
-        <img className="surveyBanner" alt="" src={"/api/media/" + q.heading} />
+        <img className="surveyBanner" alt="" src={media + q.heading} />
       )}
       <fieldset key={step} className={back ? "prompt reverse" : "prompt"}>
         <legend tabIndex={-1} ref={prompt}>
           {q.icon && <Fa name={q.icon} />} {q.label}
           {!q.required ? " (optional)" : ""}
         </legend>
+        {q.description && <p className="copy">{q.description}</p>}
         <SurveyVisual key={step} value={q} />
-        {["grid", "multi", "scale", "rank"].includes(q.type) ? (
-          <Answer
-            q={q}
-            value={answers[step]}
-            change={(value) => field.onChange({ target: { value } })}
-          />
-        ) : q.type === "choice" ? (
-          q.options.split("\n").map((v) => (
-            <ChoiceRow key={v} q={q} label={v} selected={answers[step] === v}>
-              <input
-                {...field}
-                type="radio"
-                name="answer"
-                value={v}
-                checked={answers[step] === v}
-              />{" "}
-            </ChoiceRow>
-          ))
-        ) : q.type === "short" ? (
-          <input {...field} aria-label={q.label} maxLength={300} />
-        ) : (
-          <textarea {...field} aria-label={q.label} maxLength={3000} />
-        )}
+        <AnswerControls q={q} field={field} />
         {!q.required && answers[step] !== "" && (
           <button
             className="outline"
@@ -559,7 +680,7 @@ function Survey({ item }) {
           </button>
         )}
       </fieldset>
-      {last && item.requiresCode && (
+      {last && item.requiresCode && !preview && (
         <label>
           Four-digit survey code
           <input
@@ -592,7 +713,7 @@ function Survey({ item }) {
           ) : last ? (
             <>
               <Send />
-              Submit response
+              {preview ? "Finish preview" : "Submit response"}
             </>
           ) : (
             <>
@@ -602,13 +723,15 @@ function Survey({ item }) {
           )}
         </button>
       </div>
-      <p className="privacy">
-        <LockKeyhole size={16} />{" "}
-        <span>
-          Only the move coordinator can read your answers. Leave out names,
-          contact details and other personal information.
-        </span>
-      </p>
+      {!preview && (
+        <p className="privacy">
+          <LockKeyhole size={16} />{" "}
+          <span>
+            Only the move coordinator can read your answers. Leave out names,
+            contact details and other personal information.
+          </span>
+        </p>
+      )}
     </form>
   );
 }
@@ -812,6 +935,8 @@ const sections = {
   project: ["Projects", Folder],
   space: ["Floorplans", () => <Fa name="cube" />],
   community: ["Shared spaces", () => <Fa name="people-group" />],
+  requests: ["Feature requests", () => <Fa name="lightbulb" />],
+  incidents: ["Errors", () => <Fa name="triangle-exclamation" />],
   accounts: ["Accounts", () => <Fa name="user-gear" />],
   meeting: ["Meetings", CalendarDays],
   document: ["Documents", () => <Fa name="file-lines" />],
@@ -1103,6 +1228,24 @@ function Admin() {
                       <Icon />
                       <span>{title}</span>
                     </button>
+                    {key === "requests" &&
+                      ["requests", "archive"].includes(kind) && (
+                        <div className="subnav">
+                          {["requests", "archive"].map((k) => (
+                            <button
+                              key={k}
+                              className="outline"
+                              aria-current={kind === k ? "page" : undefined}
+                              onClick={() => {
+                                select(k);
+                                hideMobile();
+                              }}
+                            >
+                              {k === "requests" ? "Open requests" : "Archive"}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     {key === "form" && (
                       <div className="subnav">
                         <button
@@ -1238,6 +1381,14 @@ function Admin() {
                   />
                   <Usage items={items} />
                 </>
+              ) : ["requests", "archive", "incidents"].includes(kind) ? (
+                <Support
+                  key={kind}
+                  api={api}
+                  admin
+                  archive={kind === "archive"}
+                  errors={kind === "incidents"}
+                />
               ) : kind === "accounts" ? (
                 <Accounts api={api} />
               ) : kind === "community" ? (
@@ -1322,6 +1473,9 @@ function Admin() {
                           ? "Meeting title and date"
                           : "Title"}
                         <input
+                          placeholder={
+                            kind === "form" ? "Survey title" : undefined
+                          }
                           name="title"
                           required
                           maxLength={160}
@@ -1344,6 +1498,11 @@ function Admin() {
                           }
                           <textarea
                             rows={kind === "form" || kind === "project" ? 3 : 8}
+                            placeholder={
+                              kind === "form"
+                                ? "Introduce your survey"
+                                : undefined
+                            }
                             name="text"
                             required={kind !== "project"}
                             maxLength={30000}

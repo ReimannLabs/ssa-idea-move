@@ -85,6 +85,32 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
     await who("admin/logout", {});
     await who("login", { username, password: setup.password });
   }
+  await guest("requests", undefined, 401);
+  const request = {
+    title: "Larger labels",
+    feature: "Surveys",
+    description: "Increase font size",
+    urgency: "Normal",
+  };
+  const ticket = await alice("requests", request);
+  await bob("requests", { ...request, urgency: "invalid" }, 400);
+  assert.equal((await bob("requests")).length, 0);
+  assert.equal((await admin("requests"))[0].author, "alice");
+  const archive = "admin/requests/" + ticket.id;
+  await alice(archive, { archived: true }, 403);
+  await admin(archive, { archived: true });
+  assert.ok((await alice("requests"))[0].archived);
+  await admin(archive, { archived: false });
+  assert.equal((await alice("requests"))[0].archived, null);
+  await guest("incidents", {
+    category: "TypeError",
+    page: "survey",
+    message: "private contents",
+  });
+  await alice("admin/incidents", undefined, 403);
+  const incidents = await admin("admin/incidents");
+  assert.ok(incidents.some((r) => r.category === "TypeError"));
+  assert.ok(!JSON.stringify(incidents).includes("private contents"));
   await guest("admin/renders", undefined, 401);
   await alice("admin/renders", {}, 403);
   assert.deepEqual(await alice("admin/renders"), []);
@@ -279,4 +305,29 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   assert.equal((await admin(accounts)).find((u) => u.id === id).archived, 0);
   await admin(accounts, { id, action: "disabled", enabled: true });
   await alice("session", undefined, 401);
+});
+
+test("Error retention removes expired records and keeps recent incidents", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { installSupport } = await import("./support.js");
+  const { default: express } = await import("express");
+  const db = new DatabaseSync(":memory:");
+  const app = express();
+  const pass = (req, res, next) => next();
+  db.exec(
+    "CREATE TABLE incidents(id INTEGER PRIMARY KEY,created INTEGER,source TEXT,category TEXT,location TEXT,revision TEXT)",
+  );
+  const insert = db.prepare("INSERT INTO incidents(created) VALUES(?)");
+  insert.run(Date.now() - 31 * 86400000);
+  insert.run(Date.now() - 29 * 86400000);
+  installSupport(app, db, pass, pass, () => pass);
+  assert.deepEqual(
+    db
+      .prepare("SELECT id FROM incidents")
+      .all()
+      .map((r) => r.id),
+    [2],
+  );
+  app.emit("close");
+  db.close();
 });
