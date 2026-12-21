@@ -26,7 +26,7 @@ esac
 MOCK
 cat > midclt <<'MOCK'
 #!/bin/sh
-[ "$*" = 'call -job app.redeploy idea-move' ] || exit 1
+[ "$*" = 'call -j app.redeploy idea-move' ] || exit 1
 touch deployed
 echo private-config
 MOCK

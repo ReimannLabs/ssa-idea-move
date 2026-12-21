@@ -23,7 +23,7 @@ current=$(portal_container)
 [ "$container" = "$current" ] || exit 0
 echo "Updating idea-move from $previous to $candidate"
 # TrueNAS returns the complete app configuration. Keep it private.
-midclt call -job app.redeploy idea-move >/dev/null
+midclt call -j app.redeploy idea-move >/dev/null
 for attempt in $(seq 1 30); do
   current=$(portal_container)
   if [ -n "$current" ]; then
