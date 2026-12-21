@@ -565,3 +565,158 @@ header nav a {
 .admin .tiptap em {
   font-style: italic;
 }
+.dashboardLogo {
+  display: block;
+  width: 96px;
+  height: 42px;
+  object-fit: contain;
+}
+.passThrough {
+  display: contents;
+}
+.viewSwitch {
+  display: inline-flex;
+  gap: 2px;
+  background: #eef4f1;
+  padding: 3px;
+  border-radius: 10px;
+}
+.dashboard .viewSwitch button {
+  border: 0;
+  background: transparent;
+  color: #446456;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.dashboard .viewSwitch button[aria-pressed="true"] {
+  background: white;
+  color: #075b3e;
+  box-shadow: 0 1px 4px #16372926;
+}
+.collection {
+  display: grid;
+  gap: 14px;
+  margin-block: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.collection.cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.workspace .collection > article,
+.collection .memberRow {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace .collection.cards article {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+.workspace .collection.cards article > .row:last-child {
+  margin-top: auto;
+}
+.collection.cards .memberRow {
+  align-content: start;
+  gap: 10px;
+}
+.collection.cards .memberRow > div {
+  flex: 1 1 50%;
+}
+.collection.cards .memberRow label {
+  width: 100%;
+}
+.memberRow .userThumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.memberRow span.userThumb {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: #d9f2e4;
+  color: #086640;
+}
+.memberRow .userThumb.tone1 {
+  background: #d9eff0;
+  color: #11636a;
+}
+.memberRow .userThumb.tone2 {
+  background: #eef3cf;
+  color: #556420;
+}
+.memberRow .userThumb.tone3 {
+  background: #fbebcf;
+  color: #865607;
+}
+.sliderPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 20px;
+}
+.workspace .sliderEdit {
+  padding: 0;
+  min-width: 0;
+}
+.sliderEdit .row {
+  gap: 6px;
+  margin: 8px 0;
+}
+.sliderEdit img {
+  width: 90px;
+  height: 60px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.sliderEdit button {
+  padding: 6px 10px;
+}
+.visualPicker {
+  border-left: 3px solid #dceae2;
+  padding-left: 14px;
+  margin: 14px 0;
+}
+.visualPicker select,
+.sliderEdit input {
+  max-width: 100%;
+}
+.answerPhoto,
+.answerModel {
+  flex: none;
+  width: clamp(64px, 16vw, 106px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #f3f7f5;
+}
+.answerModel svg.assetIcon,
+button.promptModel svg.assetIcon {
+  width: 100%;
+  height: auto;
+}
+button.promptModel.outline {
+  width: min(100%, 258px);
+  background: #f3f7f5;
+  margin: 14px auto;
+  display: block;
+  padding: 12px;
+}
+.dashboard .subnav button[aria-current="page"] {
+  background: #ddf2e7;
+  color: #07583c;
+}
+@media (max-width: 1160px) {
+  .collection.cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .collection.cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

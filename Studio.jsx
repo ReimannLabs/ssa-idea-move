@@ -262,6 +262,8 @@ export const defaults = [
   ["Advisors", "3"],
 ];
 export function Site({ site = {}, save, busy }) {
+  const [heroPhotos, hero] = useState(site.heroPhotos || []),
+    [loginPhotos, login] = useState(site.loginPhotos || []);
   const [facts, set] = useState(site.facts || defaults),
     [avatar, image] = useState(site.avatar);
   return (
@@ -275,6 +277,8 @@ export function Site({ site = {}, save, busy }) {
           name: e.currentTarget.elements.author.value,
           avatar,
           facts,
+          heroPhotos,
+          loginPhotos,
         });
       }}
     >
@@ -290,6 +294,13 @@ export function Site({ site = {}, save, busy }) {
           onChange={image}
           square
         />
+      </div>
+      <div className="prefPanel" tabIndex={-1} id="slideshows">
+        <h2>Slideshow photos</h2>
+        <div className="sliderPair">
+          <SliderEditor title="Homepage" photos={heroPhotos} set={hero} />
+          <SliderEditor title="Sign in" photos={loginPhotos} set={login} />
+        </div>
       </div>
       <div className="prefPanel" tabIndex={-1} id="moveFacts">
         <h2>Move at a glance</h2>
@@ -634,5 +645,81 @@ export function PageBuilder({ item, submit, busy, cancel, error }) {
         )}
       </aside>
     </form>
+  );
+}
+
+export function useLayout(key) {
+  const [view, set] = useState(() =>
+    localStorage.getItem(key) === "cards" ? "cards" : "list",
+  );
+  return [
+    view,
+    <div className="viewSwitch">
+      {["list", "cards"].map((mode) => (
+        <button
+          type="button"
+          className="outline"
+          key={mode}
+          aria-label={key + " " + mode}
+          aria-pressed={mode === view}
+          onClick={() => {
+            set(mode);
+            localStorage.setItem(key, mode);
+          }}
+        >
+          <Fa name={mode === "cards" ? "table-cells-large" : "list"} />
+          {mode === "cards" ? "Cards" : "List"}
+        </button>
+      ))}
+    </div>,
+  ];
+}
+
+function SliderEditor({ title, photos, set }) {
+  function move(i, d) {
+    const next = photos.slice();
+    next.splice(i + d, 0, ...next.splice(i, 1));
+    set(next);
+  }
+  return (
+    <section className="sliderEdit">
+      <h3>{title}</h3>
+      {photos.map((id, i) => (
+        <div className="row" key={id}>
+          <img src={"/api/admin/media/" + id} alt={title + " " + (i + 1)} />
+          <button
+            type="button"
+            className="outline"
+            disabled={!i}
+            aria-label="Move earlier"
+            onClick={() => move(i, -1)}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="outline"
+            disabled={i === photos.length - 1}
+            aria-label="Move later"
+            onClick={() => move(i, 1)}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            className="outline"
+            onClick={() => set(photos.filter((x) => x !== id))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      {photos.length < 20 && (
+        <Picture
+          title={title + " photo"}
+          onChange={(id) => set((old) => [...old, id].slice(0, 20))}
+        />
+      )}
+    </section>
   );
 }

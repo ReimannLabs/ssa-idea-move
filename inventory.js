@@ -32,11 +32,14 @@ export function inventory(app, db, list) {
     for (const item of list(
       "kind IN ('site','form','page','project','document')",
     )) {
+      item.heroPhotos?.forEach((id) => add(id, "Site settings / Homepage"));
+      item.loginPhotos?.forEach((id) => add(id, "Site settings / Sign in"));
       add(item.avatar, "Site settings / Author profile");
       add(item.banner, "Surveys / " + item.title + " / Cover");
       item.questions?.forEach((q, i) => {
         const path = "Surveys / " + item.title + " / Question " + (i + 1);
         add(q.heading, path + " heading");
+        q.choiceMedia?.forEach((m) => add(m.image, path + " / " + m.label));
         add(q.image, path + " image");
       });
       item.blocks?.forEach((block, i) =>

@@ -3,6 +3,7 @@ import { Lab } from "./Lab.jsx";
 import { Accounts, Community, MemberHome, Floorplans } from "./Members.jsx";
 import { recordVisit, Policy, Gallery, Usage } from "./Portal.jsx";
 import {
+  useLayout,
   defaults,
   Site,
   Author,
@@ -14,7 +15,15 @@ import {
 } from "./Studio.jsx";
 
 import { Boards, PublicProjects, projectForm } from "./Boards.jsx";
-import { Answer, Settings, schema } from "./Fields.jsx";
+import {
+  ChoiceEditor,
+  ChoiceRow,
+  VisualPicker,
+  SurveyVisual,
+  Answer,
+  Settings,
+  schema,
+} from "./Fields.jsx";
 import { Fa, Picker } from "./Icons.jsx";
 import { validAnswer } from "./questions.js";
 import { Review, LiveLink, Live, groupId } from "./SurveyReview.jsx";
@@ -33,7 +42,6 @@ import {
   ArrowDown,
   CheckCircle2,
   Search,
-  MountainSnow,
   ArrowRight,
   ArrowLeft,
   MessageSquarePlus,
@@ -199,13 +207,16 @@ function Facts({ facts = defaults }) {
     </aside>
   );
 }
-const heroPhotos = ["/hero/1.jpg", "/hero/2.jpg", "/hero/3.jpg"];
-const loginPhotos = Array.from(
-  { length: 8 },
-  (_, i) => "/login/" + i + ".webp",
-);
-function Slideshow({ login = false }) {
-  const photos = login ? loginPhotos : heroPhotos;
+function LoginPhotos() {
+  const [photos, set] = useState([]);
+  useEffect(() => {
+    api("login-photos")
+      .then(set)
+      .catch(() => set([]));
+  }, []);
+  return <Slideshow login photos={photos} />;
+}
+function Slideshow({ login = false, photos = [] }) {
   const [paused, pause] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -219,7 +230,7 @@ function Slideshow({ login = false }) {
     return () => preference.removeEventListener("change", stopMotion);
   }, []);
   useEffect(() => {
-    if (paused) return;
+    if (paused || photos.length < 2) return;
     let timer;
     function schedule() {
       clearInterval(timer);
@@ -235,7 +246,7 @@ function Slideshow({ login = false }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [paused]);
+  }, [paused, photos.length, login]);
   return (
     <>
       {photos.map((url, i) => (
@@ -248,7 +259,7 @@ function Slideshow({ login = false }) {
                 : "slide"
           }
           key={url}
-          src={url}
+          src={"/api/media/" + url}
           alt=""
         />
       ))}
@@ -273,7 +284,13 @@ function Builder({ initial, locked, cover }) {
   const [protect, toggle] = useState(!!locked);
   const [rows, set] = useState(() => (initial || [""]).map(question));
   const change = (i, patch) =>
-    set((current) => current.map((q, j) => (i === j ? { ...q, ...patch } : q)));
+    set((current) =>
+      current.map((q, j) =>
+        i === j
+          ? { ...q, ...(typeof patch === "function" ? patch(q) : patch) }
+          : q,
+      ),
+    );
   function move(i, j) {
     const next = rows.slice();
     next.splice(j, 0, ...next.splice(i, 1));
@@ -320,11 +337,10 @@ function Builder({ initial, locked, cover }) {
               value={q.heading}
               onChange={(heading) => change(i, { heading })}
             />
-            <Picture
-              square
+            <VisualPicker
               title="Question image"
-              value={q.image}
-              onChange={(image) => change(i, { image })}
+              value={q}
+              onChange={(patch) => change(i, patch)}
             />
           </details>
           <label>
@@ -360,6 +376,7 @@ function Builder({ initial, locked, cover }) {
             </select>
           </label>
           <Settings q={q} change={(patch) => change(i, patch)} />
+          <ChoiceEditor q={q} change={(patch) => change(i, patch)} />
           <Picker value={q.icon} onPick={(icon) => change(i, { icon })} />
           <div className="row">
             <label>
@@ -508,9 +525,7 @@ function Survey({ item }) {
           {q.icon && <Fa name={q.icon} />} {q.label}
           {!q.required ? " (optional)" : ""}
         </legend>
-        {q.image && (
-          <img className="squarePrompt" alt="" src={"/api/media/" + q.image} />
-        )}
+        <SurveyVisual key={step} value={q} />
         {["grid", "multi", "scale", "rank"].includes(q.type) ? (
           <Answer
             q={q}
@@ -519,7 +534,7 @@ function Survey({ item }) {
           />
         ) : q.type === "choice" ? (
           q.options.split("\n").map((v) => (
-            <label className="option" key={v}>
+            <ChoiceRow key={v} q={q} label={v} selected={answers[step] === v}>
               <input
                 {...field}
                 type="radio"
@@ -527,8 +542,7 @@ function Survey({ item }) {
                 value={v}
                 checked={answers[step] === v}
               />{" "}
-              {v}
-            </label>
+            </ChoiceRow>
           ))
         ) : q.type === "short" ? (
           <input {...field} aria-label={q.label} maxLength={300} />
@@ -655,7 +669,7 @@ function Public() {
         ) : path === "/" ? (
           <>
             <section className="hero">
-              <Slideshow />
+              <Slideshow photos={site?.heroPhotos} />
               <div className="wrap">
                 <div className="intro">
                   <h1>We're moving!</h1>
@@ -809,6 +823,7 @@ const sections = {
   response: ["Responses", Inbox],
 };
 function Admin() {
+  const [surveyView, viewToggle] = useLayout("Survey");
   const [user, identify] = useState(null);
   const [invite, claim] = useState(() =>
     location.hash.match(/^#activate=([a-z0-9._-]+):([a-f0-9]{64})$/),
@@ -970,8 +985,11 @@ function Admin() {
           <Fa name="bars" />
         </button>
         <a href="/">
-          <MountainSnow />
-          Move Hub
+          <img
+            className="dashboardLogo"
+            src="/idea.webp"
+            alt="DCE Idea School"
+          />
         </a>
         {items && (
           <button
@@ -1049,130 +1067,158 @@ function Admin() {
             </button>
           </form>
           <div className="loginPhoto">
-            <Slideshow login />
+            <LoginPhotos />
           </div>
         </>
       ) : (
         <>
           <div className="workspace">
             <nav aria-label="Workspace">
-              {Object.entries(sections).map(([key, [title, Icon]]) => (
-                <React.Fragment key={key}>
-                  <button
-                    title={title}
-                    aria-current={key === kind ? "page" : undefined}
-                    aria-label={title}
-                    disabled={busy}
-                    className={key === kind ? "" : "outline"}
-                    key={key}
-                    onClick={() => {
-                      history.replaceState(
-                        null,
-                        "",
-                        key === "space" ? "#new-space" : location.pathname,
-                      );
-                      select(key);
-                      hideMobile();
-                      inspect(null);
-                      open(null);
-                      filter("");
-                      warn("");
-                      say("");
-                    }}
-                  >
-                    <Icon />
-                    <span>{title}</span>
-                  </button>
-                  {key === "space" && ["space", "lab"].includes(kind) && (
-                    <div className="subnav">
-                      <button
-                        type="button"
-                        className="outline"
-                        aria-current={kind === "lab" ? "page" : undefined}
-                        onClick={() => {
-                          history.replaceState(null, "", "#experimental");
-                          select("lab");
-                          hideMobile();
-                        }}
-                      >
-                        Floorplan (Experimental)
-                      </button>
-                    </div>
-                  )}
-                  {kind === "site" && key === "site" && (
-                    <div className="subnav">
-                      {Object.entries({
-                        authorProfile: "Author profile",
-                        moveFacts: "Move at a glance",
-                        usage: "Usage",
-                        versionHistory: "Version history",
-                      }).map(([id, label]) => (
+              {Object.entries(sections)
+                .filter(([key]) => key !== "response")
+                .map(([key, [title, Icon]]) => (
+                  <React.Fragment key={key}>
+                    <button
+                      title={title}
+                      aria-current={key === kind ? "page" : undefined}
+                      aria-label={title}
+                      disabled={busy}
+                      className={key === kind ? "" : "outline"}
+                      key={key}
+                      onClick={() => {
+                        history.replaceState(
+                          null,
+                          "",
+                          key === "space" ? "#new-space" : location.pathname,
+                        );
+                        select(key);
+                        hideMobile();
+                        inspect(null);
+                        open(null);
+                        filter("");
+                        warn("");
+                        say("");
+                      }}
+                    >
+                      <Icon />
+                      <span>{title}</span>
+                    </button>
+                    {key === "form" && (
+                      <div className="subnav">
                         <button
-                          key={id}
+                          disabled={busy}
+                          aria-label="Responses"
                           className="outline"
+                          aria-current={
+                            kind === "response" ? "page" : undefined
+                          }
                           onClick={() => {
+                            history.replaceState(null, "", location.pathname);
+                            select("response");
                             hideMobile();
-                            const target = document.getElementById(id);
-                            target?.focus({ preventScroll: true });
-                            target?.scrollIntoView({
-                              block: "start",
-                              behavior: matchMedia(
-                                "(prefers-reduced-motion: reduce)",
-                              ).matches
-                                ? "instant"
-                                : "smooth",
-                            });
+                            inspect(null);
+                            open(null);
+                            filter("");
+                            warn("");
+                            say("");
                           }}
                         >
-                          {label}
+                          <Inbox />
+                          Responses
                         </button>
-                      ))}
-                    </div>
-                  )}
-                  {kind === key &&
-                    [
-                      "project",
-                      "form",
-                      "document",
-                      "page",
-                      "meeting",
-                      "update",
-                    ].includes(key) && (
-                      <div className="subnav">
-                        {items
-                          .filter((x) => x.kind === key)
-                          .map((x) => (
-                            <button
-                              className="outline"
-                              disabled={busy}
-                              key={x.id}
-                              title={x.title}
-                              aria-label={"Open " + x.title}
-                              onClick={() => startEdit(x)}
-                            >
-                              {x.title}
-                            </button>
-                          ))}
-                        {kind === "project" &&
-                          edit &&
-                          boards.map((x, j) => (
-                            <button
-                              key={j}
-                              className="outline"
-                              onClick={() => {
-                                hideMobile();
-                                index(j);
-                                expand(true);
-                              }}
-                            >
-                              <Fa name="table-columns" />
-                              {x.name}
-                            </button>
-                          ))}
                       </div>
                     )}
-                </React.Fragment>
-              ))}
+                    {key === "space" && ["space", "lab"].includes(kind) && (
+                      <div className="subnav">
+                        <button
+                          type="button"
+                          className="outline"
+                          aria-current={kind === "lab" ? "page" : undefined}
+                          onClick={() => {
+                            history.replaceState(null, "", "#experimental");
+                            select("lab");
+                            hideMobile();
+                          }}
+                        >
+                          Floorplan (Experimental)
+                        </button>
+                      </div>
+                    )}
+                    {kind === "site" && key === "site" && (
+                      <div className="subnav">
+                        {Object.entries({
+                          authorProfile: "Author profile",
+                          slideshows: "Slideshow photos",
+                          moveFacts: "Move at a glance",
+                          usage: "Usage",
+                          versionHistory: "Version history",
+                        }).map(([id, label]) => (
+                          <button
+                            key={id}
+                            className="outline"
+                            onClick={() => {
+                              hideMobile();
+                              const target = document.getElementById(id);
+                              target?.focus({ preventScroll: true });
+                              target?.scrollIntoView({
+                                block: "start",
+                                behavior: matchMedia(
+                                  "(prefers-reduced-motion: reduce)",
+                                ).matches
+                                  ? "instant"
+                                  : "smooth",
+                              });
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {kind === key &&
+                      [
+                        "project",
+                        "form",
+                        "document",
+                        "page",
+                        "meeting",
+                        "update",
+                      ].includes(key) && (
+                        <div className="subnav">
+                          {items
+                            .filter((x) => x.kind === key)
+                            .map((x) => (
+                              <button
+                                className="outline"
+                                disabled={busy}
+                                key={x.id}
+                                title={x.title}
+                                aria-label={"Open " + x.title}
+                                onClick={() => startEdit(x)}
+                              >
+                                {x.title}
+                              </button>
+                            ))}
+                          {kind === "project" &&
+                            edit &&
+                            boards.map((x, j) => (
+                              <button
+                                key={j}
+                                className="outline"
+                                onClick={() => {
+                                  hideMobile();
+                                  index(j);
+                                  expand(true);
+                                }}
+                              >
+                                <Fa name="table-columns" />
+                                {x.name}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                  </React.Fragment>
+                ))}
             </nav>
             <section>
               <ErrorText error={error} />
@@ -1397,6 +1443,7 @@ function Admin() {
                       {sections[kind][0]}{" "}
                       <span className="count">{visible.length}</span>
                     </h2>
+                    {kind === "form" && viewToggle}
                     <button onClick={() => startEdit({})}>
                       <Plus />
                       {upload
@@ -1423,143 +1470,160 @@ function Admin() {
                         : "No " + sections[kind][0].toLowerCase() + " yet."}
                     </p>
                   )}
-                  {visible.map((i) => (
-                    <article key={i.id}>
-                      <div className="row spread">
-                        <strong>{i.title}</strong>
-                        <time>{date(i.created)}</time>
-                      </div>
-                      {i.questions?.map((q, j) => (
-                        <p key={j} className="copy">
-                          <b>{question(q).label}</b>{" "}
-                          {i.answers &&
-                            (Array.isArray(i.answers[j])
-                              ? i.answers[j].join(", ")
-                              : i.answers[j] || "Skipped")}
-                        </p>
-                      ))}
-                      {kind === "project" && (
-                        <div className="pinBar">
-                          {i.boards?.map(
-                            (b, j) =>
-                              b.pinned && (
+                  <div
+                    className={
+                      kind === "form"
+                        ? "collection " + surveyView
+                        : "passThrough"
+                    }
+                  >
+                    {visible.map((i) => (
+                      <article key={i.id}>
+                        <div className="row spread">
+                          <strong>{i.title}</strong>
+                          <time>{date(i.created)}</time>
+                        </div>
+                        {kind === "form" ? (
+                          <p>
+                            {i.questions?.length}{" "}
+                            {i.questions?.length === 1
+                              ? "question"
+                              : "questions"}
+                          </p>
+                        ) : (
+                          i.questions?.map((q, j) => (
+                            <p key={j} className="copy">
+                              <b>{question(q).label}</b>{" "}
+                              {i.answers &&
+                                (Array.isArray(i.answers[j])
+                                  ? i.answers[j].join(", ")
+                                  : i.answers[j] || "Skipped")}
+                            </p>
+                          ))
+                        )}
+                        {kind === "project" && (
+                          <div className="pinBar">
+                            {i.boards?.map(
+                              (b, j) =>
+                                b.pinned && (
+                                  <button
+                                    className="outline"
+                                    key={j}
+                                    onClick={() => startEdit(i, j, true)}
+                                  >
+                                    <Fa name="table-columns" />
+                                    {b.name}
+                                  </button>
+                                ),
+                            )}
+                            {items
+                              .filter(
+                                (x) =>
+                                  i.pins?.includes(x.id) &&
+                                  ["form", "document"].includes(x.kind),
+                              )
+                              .map((x) => (
                                 <button
                                   className="outline"
-                                  key={j}
-                                  onClick={() => startEdit(i, j, true)}
+                                  key={x.id}
+                                  onClick={() => startEdit(x)}
                                 >
-                                  <Fa name="table-columns" />
-                                  {b.name}
+                                  <Fa
+                                    name={
+                                      x.kind === "form"
+                                        ? "clipboard-list"
+                                        : "file-lines"
+                                    }
+                                  />
+                                  {x.title}
                                 </button>
-                              ),
-                          )}
-                          {items
-                            .filter(
-                              (x) =>
-                                i.pins?.includes(x.id) &&
-                                ["form", "document"].includes(x.kind),
-                            )
-                            .map((x) => (
+                              ))}
+                          </div>
+                        )}
+                        {kind === "project" && i.boards?.length > 0 && (
+                          <div className="projectBoards">
+                            {i.boards.map((b, j) => (
                               <button
+                                key={j}
                                 className="outline"
-                                key={x.id}
-                                onClick={() => startEdit(x)}
+                                aria-label={"Open board " + b.name}
+                                onClick={() => startEdit(i, j, true)}
                               >
-                                <Fa
-                                  name={
-                                    x.kind === "form"
-                                      ? "clipboard-list"
-                                      : "file-lines"
-                                  }
-                                />
-                                {x.title}
+                                <Fa name="table-columns" />
+                                <span>{b.name}</span>
+                                <small>
+                                  {b.tasks.length}{" "}
+                                  {b.tasks.length === 1 ? "task" : "tasks"} ·{" "}
+                                  {b.photos.length}{" "}
+                                  {b.photos.length === 1 ? "photo" : "photos"}
+                                </small>
+                                <Fa name="expand" />
                               </button>
                             ))}
-                        </div>
-                      )}
-                      {kind === "project" && i.boards?.length > 0 && (
-                        <div className="projectBoards">
-                          {i.boards.map((b, j) => (
+                            {i.published && (
+                              <a href="/projects">Public projects</a>
+                            )}
+                          </div>
+                        )}
+                        {i.text && <p className="copy">{i.text}</p>}
+                        <div className="row">
+                          {(kind === "form" || kind === "response") && (
                             <button
-                              key={j}
                               className="outline"
-                              aria-label={"Open board " + b.name}
-                              onClick={() => startEdit(i, j, true)}
+                              disabled={busy}
+                              onClick={() => {
+                                inspect(kind === "form" ? i.id : groupId(i));
+                                run();
+                              }}
                             >
-                              <Fa name="table-columns" />
-                              <span>{b.name}</span>
-                              <small>
-                                {b.tasks.length}{" "}
-                                {b.tasks.length === 1 ? "task" : "tasks"} ·{" "}
-                                {b.photos.length}{" "}
-                                {b.photos.length === 1 ? "photo" : "photos"}
-                              </small>
-                              <Fa name="expand" />
+                              Review data
                             </button>
-                          ))}
-                          {i.published && (
-                            <a href="/projects">Public projects</a>
                           )}
-                        </div>
-                      )}
-                      {i.text && <p className="copy">{i.text}</p>}
-                      <div className="row">
-                        {(kind === "form" || kind === "response") && (
-                          <button
-                            className="outline"
-                            disabled={busy}
-                            onClick={() => {
-                              inspect(kind === "form" ? i.id : groupId(i));
-                              run();
-                            }}
-                          >
-                            Review data
-                          </button>
-                        )}
-                        {kind === "form" && i.published && (
-                          <LiveLink id={i.id} />
-                        )}
-                        {publish &&
-                          (i.published ? (
-                            <a
-                              href={
-                                (kind === "document"
-                                  ? "/document/"
-                                  : kind === "page"
-                                    ? "/page/"
-                                    : kind === "form"
-                                      ? "/survey/"
-                                      : "/updates/") + i.id
-                              }
+                          {kind === "form" && i.published && (
+                            <LiveLink id={i.id} />
+                          )}
+                          {publish &&
+                            (i.published ? (
+                              <a
+                                href={
+                                  (kind === "document"
+                                    ? "/document/"
+                                    : kind === "page"
+                                      ? "/page/"
+                                      : kind === "form"
+                                        ? "/survey/"
+                                        : "/updates/") + i.id
+                                }
+                              >
+                                View published page
+                              </a>
+                            ) : (
+                              <small>Draft</small>
+                            ))}
+                          {!upload && (
+                            <button
+                              className="outline"
+                              onClick={() => startEdit(i)}
                             >
-                              View published page
-                            </a>
-                          ) : (
-                            <small>Draft</small>
-                          ))}
-                        {!upload && (
+                              Edit
+                            </button>
+                          )}
                           <button
                             className="outline"
-                            onClick={() => startEdit(i)}
+                            onClick={() =>
+                              confirm("Permanently delete " + i.title + "?") &&
+                              run(async () => {
+                                await api("admin/" + i.id, null, "DELETE");
+                              })
+                            }
                           >
-                            Edit
+                            <Trash2 />
+                            Delete
                           </button>
-                        )}
-                        <button
-                          className="outline"
-                          onClick={() =>
-                            confirm("Permanently delete " + i.title + "?") &&
-                            run(async () => {
-                              await api("admin/" + i.id, null, "DELETE");
-                            })
-                          }
-                        >
-                          <Trash2 />
-                          Delete
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </>
               )}
             </section>

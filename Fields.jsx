@@ -1,3 +1,6 @@
+import { Picture } from "./Studio.jsx";
+import { AssetIcon, assetName, categories } from "./Assets.jsx";
+
 import React from "react";
 import { choices } from "./questions.js";
 import { ArrowUp, ArrowDown } from "./Icons.jsx";
@@ -16,10 +19,15 @@ export function schema(q) {
     required,
     icon,
     image: q.image,
+    asset: q.asset,
     heading: q.heading,
   };
   if (["choice", "multi", "rank", "grid"].includes(type))
     item.options = clean(q.options);
+  if (["choice", "multi"].includes(type) && q.choiceMedia)
+    item.choiceMedia = q.choiceMedia.filter((m) =>
+      item.options?.split("\n").includes(m.label),
+    );
   if (type === "grid") item.topics = clean(q.topics);
   if (type === "multi")
     Object.assign(item, { min: q.min ?? 1, max: q.max ?? 2 });
@@ -78,7 +86,7 @@ export function Settings({ q, change }) {
             required
             maxLength={2000}
             value={q.options || ""}
-            onChange={(e) => change({ options: e.target.value })}
+            onChange={(e) => change(editOptions(q, e.target.value))}
           />
         </label>
       )}
@@ -118,7 +126,7 @@ export function Answer({ q, value, change }) {
           {list.length}.
         </p>
         {options.map((x) => (
-          <label className="option" key={x}>
+          <ChoiceRow key={x} q={q} label={x} selected={list.includes(x)}>
             <input
               type="checkbox"
               checked={list.includes(x)}
@@ -130,8 +138,7 @@ export function Answer({ q, value, change }) {
                 change(next.length ? next : "");
               }}
             />
-            {x}
-          </label>
+          </ChoiceRow>
         ))}
       </>
     );
@@ -229,5 +236,128 @@ export function Answer({ q, value, change }) {
         </button>
       )}
     </>
+  );
+}
+
+function editOptions(q, options) {
+  const before = q.options?.split("\n").map((x) => x.trim()) || [],
+    after = options.split("\n").map((x) => x.trim());
+  return {
+    options,
+    choiceMedia: q.choiceMedia?.flatMap((m) => {
+      if (after.includes(m.label)) return [m];
+      const label = after[before.indexOf(m.label)];
+      return before.length === after.length && label && !before.includes(label)
+        ? [{ ...m, label }]
+        : [];
+    }),
+  };
+}
+
+export function VisualPicker({ value, title, onChange }) {
+  return (
+    <div className="visualPicker">
+      <Picture
+        square
+        title={title}
+        value={value.image}
+        onChange={(image) => onChange({ image, asset: undefined })}
+      />
+      <label>
+        Floorplan asset
+        <select
+          aria-label={title + " asset"}
+          value={value.asset || ""}
+          onChange={(e) =>
+            onChange({ asset: e.target.value || undefined, image: "" })
+          }
+        >
+          <option value="">No model</option>
+          {Object.entries(categories).map(([group, items]) => (
+            <optgroup key={group} label={group}>
+              {items.map((k) => (
+                <option key={k} value={k}>
+                  {assetName(k)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      {value.asset && <SurveyVisual value={value} />}
+    </div>
+  );
+}
+export function ChoiceEditor({ q, change }) {
+  const labels = [...new Set(clean(q.options)?.split("\n").filter(Boolean))];
+  if (!["choice", "multi"].includes(q.type) || !labels.length) return null;
+  return (
+    <details>
+      <summary>Choice images</summary>
+      {labels.map((label) => (
+        <details key={label}>
+          <summary>{label}</summary>
+          <VisualPicker
+            title={label + " image"}
+            value={q.choiceMedia?.find((m) => m.label === label) || {}}
+            onChange={(patch) =>
+              change((current) => {
+                const next = (current.choiceMedia || []).filter(
+                  (m) => m.label !== label,
+                );
+                if (patch.asset || patch.image) next.push({ label, ...patch });
+                return { choiceMedia: next };
+              })
+            }
+          />
+        </details>
+      ))}
+    </details>
+  );
+}
+export function ChoiceRow({ q, label, selected, children }) {
+  const [hover, setHover] = React.useState(false);
+  const value = q.choiceMedia?.find((m) => m.label === label);
+  return (
+    <label
+      className="option"
+      onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
+      onPointerLeave={() => setHover(false)}
+    >
+      {children}
+      {value && <SurveyVisual value={value} selected={selected || hover} />}
+      {label}
+    </label>
+  );
+}
+export function SurveyVisual({ value, selected }) {
+  const [hover, setHover] = React.useState(false),
+    [playing, play] = React.useState(false);
+  const choice = selected !== undefined;
+  if (value.image)
+    return (
+      <img
+        className={choice ? "answerPhoto" : "squarePrompt"}
+        alt=""
+        src={"/api/media/" + value.image}
+      />
+    );
+  if (!value.asset) return null;
+  const model = (
+    <AssetIcon kind={value.asset} spin={hover || selected || playing} />
+  );
+  if (choice) return <span className="answerModel">{model}</span>;
+  return (
+    <button
+      type="button"
+      className="promptModel outline"
+      aria-label={"Rotate " + assetName(value.asset)}
+      aria-pressed={playing}
+      onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
+      onPointerLeave={() => setHover(false)}
+      onClick={() => play(!playing)}
+    >
+      {model}
+    </button>
   );
 }

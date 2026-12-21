@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { dimensions } from "./furniture.js";
 import { layout, Space } from "./Space.jsx";
 import { Fa } from "./Icons.jsx";
-import { Picture, Toasts } from "./Studio.jsx";
+import { useLayout, Picture, Toasts } from "./Studio.jsx";
 import "./members.css";
 
 function useList(api, path) {
@@ -29,6 +29,9 @@ function useList(api, path) {
 
 export function Accounts({ api }) {
   const { rows, error, busy, refresh } = useList(api, "admin/accounts");
+  const [view, toggle] = useLayout("Account");
+  const [archive, browse] = useState(false);
+  const visible = rows?.filter((u) => Boolean(u.archived) === archive);
   const [link, show] = useState(""),
     [copied, copy] = useState(false);
   function change(data, form) {
@@ -44,6 +47,7 @@ export function Accounts({ api }) {
             result.invite,
         );
         form?.reset();
+        browse(false);
       }
     });
   }
@@ -116,70 +120,133 @@ export function Accounts({ api }) {
           </button>
         </div>
       )}
-      {rows?.map((u) => (
-        <div className="memberRow" key={u.id}>
-          <div>
-            <b>{u.username}</b>
-            <span>
-              {u.disabled
-                ? "Disabled"
-                : u.active
-                  ? "Active"
-                  : u.expires < Date.now()
-                    ? "Invite expired"
-                    : "Invited"}
-            </span>
-          </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={!!u.publisher}
-              disabled={busy || !!u.disabled}
-              onChange={(e) =>
-                change({
-                  action: "publisher",
-                  id: u.id,
-                  enabled: e.target.checked,
-                })
-              }
-            />{" "}
-            Can publish
-          </label>
-          <button
-            className="outline"
-            disabled={busy || !!u.disabled}
-            onClick={() => {
-              if (
-                confirm(
-                  "Replace the sign-in link and revoke the current password and sessions for " +
-                    u.username +
-                    "?",
-                )
-              )
-                change({ action: "reset", id: u.id });
-            }}
-          >
-            {u.active ? "Reset password" : "Replace link"}
-          </button>
-          <button
-            className="outline"
-            disabled={busy}
-            onClick={() => {
-              if (
-                u.disabled ||
-                confirm(
-                  "Disable access for " +
-                    u.username +
-                    " and sign them out? Shared and public versions will remain visible.",
-                )
-              )
-                change({ action: "disabled", id: u.id, enabled: !u.disabled });
-            }}
-          >
-            {u.disabled ? "Enable" : "Disable"}
-          </button>
+      <div className="row spread">
+        <div className="viewSwitch">
+          {[false, true].map((mode) => (
+            <button
+              className="outline"
+              key={String(mode)}
+              aria-pressed={mode === archive}
+              onClick={() => browse(mode)}
+            >
+              {mode ? "Archived" : "Accounts"} (
+              {rows?.filter((u) => Boolean(u.archived) === mode).length || 0})
+            </button>
+          ))}
         </div>
-      ))}
+        {toggle}
+      </div>
+      <div className={"collection " + view}>
+        {visible?.map((u) => (
+          <div className="memberRow" key={u.id}>
+            {u.avatar ? (
+              <img
+                className="userThumb"
+                src={"/api/admin/site-image/" + u.avatar}
+                alt=""
+              />
+            ) : (
+              <span
+                className={
+                  "userThumb tone" + (parseInt(u.id.slice(0, 6), 16) % 4)
+                }
+              >
+                <Fa name="lightbulb" />
+              </span>
+            )}
+            <div>
+              <b>{u.displayName || u.username}</b>
+              {u.displayName && <span>@{u.username}</span>}
+              <span>
+                {archive
+                  ? "Archived"
+                  : u.disabled
+                    ? "Disabled"
+                    : u.active
+                      ? "Active"
+                      : u.expires < Date.now()
+                        ? "Invite expired"
+                        : "Invited"}
+              </span>
+            </div>
+            {!archive && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!u.publisher}
+                    disabled={busy || !!u.disabled}
+                    onChange={(e) =>
+                      change({
+                        action: "publisher",
+                        id: u.id,
+                        enabled: e.target.checked,
+                      })
+                    }
+                  />{" "}
+                  Can publish
+                </label>
+                <button
+                  className="outline"
+                  disabled={busy || !!u.disabled}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Replace the sign-in link and revoke the current password and sessions for " +
+                          u.username +
+                          "?",
+                      )
+                    )
+                      change({ action: "reset", id: u.id });
+                  }}
+                >
+                  {u.active ? "Reset password" : "Replace link"}
+                </button>
+                <button
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      u.disabled ||
+                      confirm(
+                        "Disable access for " +
+                          u.username +
+                          " and sign them out? Shared and public versions will remain visible.",
+                      )
+                    )
+                      change({
+                        action: "disabled",
+                        id: u.id,
+                        enabled: !u.disabled,
+                      });
+                  }}
+                >
+                  {u.disabled ? "Enable" : "Disable"}
+                </button>
+              </>
+            )}
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  archive ||
+                  confirm(
+                    "Archive " +
+                      u.username +
+                      " and sign them out? Their projects are retained and shared versions remain visible.",
+                  )
+                ) {
+                  show("");
+                  change({ action: archive ? "restore" : "archive", id: u.id });
+                }
+              }}
+            >
+              {archive ? "Restore" : "Archive"}
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

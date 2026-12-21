@@ -1,7 +1,7 @@
 import { schoolGroups, equipment } from "./equipment.js";
 import React, { useState, useEffect, useRef } from "react";
 import { stock, specs, prices } from "./owned.js";
-import { catalog, parts, inventory } from "./furniture.js";
+import { categories, catalog, parts, inventory } from "./furniture.js";
 import { Fa } from "./Icons.jsx";
 const notes = {
   round: "Five-foot round table for group work.",
@@ -204,54 +204,7 @@ export const AssetIcon = React.memo(function AssetIcon({ kind, spin = false }) {
     </svg>
   );
 });
-export const categories = {
-  "Desks & cubicles": [
-    "computer",
-    "desk",
-    "station",
-    "advisor",
-    "pair",
-    "island",
-    "cube",
-  ],
-  "Tables & counters": [
-    "blueRound",
-    "adjustable",
-    "warehouse",
-    "warehousePeg",
-    "round",
-    "mobile",
-    "low",
-    "meeting",
-    "counter",
-    "bench",
-  ],
-  Seating: [
-    "mesh",
-    "meshArms",
-    "visitor",
-    "grayMesh",
-    "seat",
-    "blue",
-    "armchair",
-    "sofa",
-  ],
-  Storage: [
-    "lockable",
-    "toolBase",
-    "toolTop",
-    "library",
-    "shelf",
-    "drawers",
-    "cupboard",
-    "locker",
-    "bins",
-    "peg",
-  ],
-  "Displays & boards": ["podium", "wall", "rolling", "board"],
-  "Maker equipment": ["x1c", "laser"],
-  "Music & media": ["arius", "imac", "rodecaster", "rgbPanel", "softbox"],
-};
+export { categories };
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",

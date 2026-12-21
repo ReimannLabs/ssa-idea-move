@@ -19,6 +19,10 @@ export function accounts(app, db, limit) {
   for (const key of ["displayName", "avatar"])
     if (!fields.some((c) => c.name === key))
       db.exec("ALTER TABLE planners ADD COLUMN " + key + " TEXT");
+  if (!fields.some((c) => c.name === "archived"))
+    db.exec(
+      "ALTER TABLE planners ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+    );
   const sessions = new Map();
   const find = db.prepare("SELECT * FROM planners WHERE username=?");
   function session(res, req, id) {
@@ -45,7 +49,7 @@ export function accounts(app, db, limit) {
           ? { id: "admin", username: "admin", admin: true, publisher: true }
           : db
               .prepare(
-                "SELECT id,username,publisher,displayName,avatar FROM planners WHERE id=? AND disabled=0 AND password IS NOT NULL",
+                "SELECT id,username,publisher,displayName,avatar FROM planners WHERE id=? AND archived=0 AND disabled=0 AND password IS NOT NULL",
               )
               .get(s.id);
       if (user) {
@@ -131,6 +135,7 @@ export function accounts(app, db, limit) {
       const actual = await derive(pass, salt, 32);
       if (
         !expected ||
+        user.archived ||
         user.disabled ||
         !timingSafeEqual(actual, Buffer.from(expected, "hex")) ||
         find.get(username)?.password !== user.password
@@ -149,6 +154,7 @@ export function accounts(app, db, limit) {
       });
     if (
       !user?.invite ||
+      user.archived ||
       user.disabled ||
       user.expires < Date.now() ||
       typeof invite !== "string" ||
@@ -167,7 +173,7 @@ export function accounts(app, db, limit) {
       derived = await derive(password, salt, 32);
     const changed = db
       .prepare(
-        "UPDATE planners SET password=?,invite=NULL,expires=NULL WHERE id=? AND invite=? AND expires>? AND disabled=0",
+        "UPDATE planners SET password=?,invite=NULL,expires=NULL WHERE id=? AND invite=? AND expires>? AND archived=0 AND disabled=0",
       )
       .run(
         salt + ":" + derived.toString("hex"),
@@ -182,7 +188,7 @@ export function accounts(app, db, limit) {
     res.json(
       db
         .prepare(
-          "SELECT id,username,publisher,disabled,expires,password IS NOT NULL AS active FROM planners ORDER BY username",
+          "SELECT id,username,avatar,displayName,publisher,archived,disabled,expires,password IS NOT NULL AS active FROM planners ORDER BY username",
         )
         .all(),
     ),
@@ -213,9 +219,16 @@ export function accounts(app, db, limit) {
     }
     const user =
       typeof id === "string" &&
-      db.prepare("SELECT username FROM planners WHERE id=?").get(id);
+      db.prepare("SELECT username,archived FROM planners WHERE id=?").get(id);
     if (!user) return res.status(404).json({ error: "Account unavailable." });
-    if (action === "reset") {
+    if (action === "archive" || action === "restore") {
+      db.prepare("UPDATE planners SET archived=? WHERE id=?").run(
+        +(action === "archive"),
+        id,
+      );
+    } else if (user.archived)
+      return res.status(409).json({ error: "Restore this account first." });
+    else if (action === "reset") {
       db.prepare(
         "UPDATE planners SET password=NULL,invite=?,expires=? WHERE id=?",
       ).run(hash(invite).toString("hex"), expires, id);
@@ -228,7 +241,7 @@ export function accounts(app, db, limit) {
         id,
       );
     } else return res.sendStatus(400);
-    if (action === "reset" || action === "disabled")
+    if (action === "archive" || action === "reset" || action === "disabled")
       for (const [key, s] of sessions) if (s.id === id) sessions.delete(key);
     res.json(
       action === "reset" ? { username: user.username, invite } : { ok: true },

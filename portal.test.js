@@ -42,35 +42,16 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   const home = await browser.newPage();
   await home.clock.install();
   await home.goto(base);
-  await home.getByLabel("Pause slideshow").waitFor();
-  assert.ok(
-    await home
-      .locator(".slide")
-      .evaluateAll(
-        (images) =>
-          images.length === 3 &&
-          images.every((image) => image.naturalWidth > 0),
-      ),
-  );
-  const current = () => home.locator(".slide.current").getAttribute("src");
-  await home.clock.fastForward(6100);
-  assert.equal(await current(), "/hero/2.jpg");
-  await home.getByLabel("Pause slideshow").click();
-  await home.clock.fastForward(6100);
-  assert.equal(await current(), "/hero/2.jpg");
-  await home.getByLabel("Play slideshow").click();
-  await home.clock.fastForward(6100);
-  assert.equal(await current(), "/hero/3.jpg");
-  await home.clock.fastForward(6100);
-  assert.equal(await current(), "/hero/1.jpg");
-  assert.equal(
-    await home.locator(".slide.previous").getAttribute("src"),
-    "/hero/3.jpg",
-  );
-  await home.emulateMedia({ reducedMotion: "reduce" });
-  await home.getByLabel("Play slideshow").waitFor();
-  await home.clock.fastForward(6100);
-  assert.equal(await current(), "/hero/1.jpg");
+  await home.locator(".hero").waitFor();
+  assert.equal(await home.locator(".slide").count(), 0);
+  const testPhoto = dir + "/1.jpg";
+  await (
+    await import("sharp")
+  )
+    .default("public/idea.webp")
+    .resize(1200, 800)
+    .jpeg()
+    .toFile(testPhoto);
   for (const path of ["/", "/updates"]) {
     await home.goto(base + path);
     await home.getByText("No updates yet.").waitFor();
@@ -91,8 +72,8 @@ test("private workspace, public surveys, file library and CSV import", async (t)
     page.getByRole("button", { name, exact: true }).click();
   const fill = (name, value) => page.locator("[name=" + name + "]").fill(value);
   await page.goto(base + "/admin");
-  await page.locator(".loginPhoto .slide.current").waitFor();
-  assert.equal(await page.locator(".loginPhoto img").count(), 8);
+  await page.locator(".loginPhoto").waitFor();
+  assert.equal(await page.locator(".loginPhoto img").count(), 0);
   await fill("password", password);
   await click("Sign in");
   await click("Floorplans");
@@ -209,24 +190,29 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await fill("title", "Space");
   await fill("text", "Ideas");
   await page.getByLabel("Question text").fill("What matters?");
-  await page
-    .getByLabel("Survey header image")
-    .setInputFiles("public/hero/1.jpg");
+  await page.getByLabel("Survey header image").setInputFiles(testPhoto);
   await page.locator(".picture img").first().waitFor();
   await page.getByText("Question images").click();
-  await page
-    .getByLabel("Section heading image")
-    .setInputFiles("public/hero/2.jpg");
+  await page.getByLabel("Section heading image").setInputFiles(testPhoto);
   await page.locator(".picture img").nth(1).waitFor();
   await page
     .getByLabel("Question image", { exact: true })
-    .setInputFiles("public/hero/3.jpg");
+    .setInputFiles(testPhoto);
   await click("Use crop");
   await page.locator(".picture img").nth(2).waitFor();
   await click("Add question");
   await page.getByLabel("Question text").last().fill("Which space?");
   await page.getByLabel("Answer format").last().selectOption("choice");
   await page.getByLabel(/Choices/).fill("Studio\nLibrary");
+  await page.getByText("Choice images", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Studio" }).click();
+  await page.getByLabel("Studio image asset").selectOption("computer");
+  await page.locator("summary").filter({ hasText: "Library" }).click();
+  await page
+    .getByLabel("Library image", { exact: true })
+    .setInputFiles(testPhoto);
+  await click("Use crop");
+  await page.locator(".picture img").nth(3).waitFor();
   await click("Save");
   await page.getByText("Edit").waitFor();
   assert.deepEqual(await (await fetch(base + "/api/public")).json(), []);
@@ -249,11 +235,20 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await student.locator(".squarePrompt").waitFor();
   assert.equal(await student.locator(".surveyBanner").count(), 2);
   await student.locator(".squarePrompt").evaluate((img) => img.decode());
+
   await student.fill("textarea", "Quiet room");
   await student.getByText("Next", { exact: true }).click();
   assert.equal(
     await student.evaluate(() => document.activeElement.tagName),
     "LEGEND",
+  );
+  await student.locator(".answerModel svg").waitFor();
+  await student.locator(".answerPhoto").evaluate((img) => img.decode());
+  const initialModel = await student.locator(".answerModel svg").innerHTML();
+  await student.locator(".option").first().hover();
+  await student.waitForFunction(
+    (before) => document.querySelector(".answerModel svg").innerHTML !== before,
+    initialModel,
   );
   const motion = () =>
     student
@@ -316,7 +311,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   );
   assert.equal((await (await fetch(base + "/api/public")).json()).length, 1);
   await click("Upload file");
-  await page.setInputFiles("input[type=file]", "public/hero/1.jpg");
+  await page.setInputFiles("input[type=file]", testPhoto);
   await click("Upload");
   await page.locator("article").getByText("1.webp").waitFor();
   await click("List");
@@ -354,7 +349,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await page.getByLabel("Task title", { exact: true }).fill("Measure desks");
   await page.getByLabel("Private notes").fill("Confidential measurements");
   await page.getByLabel("Status of Measure desks").selectOption("1");
-  await page.setInputFiles("input[type=file]", "public/hero/1.jpg");
+  await page.setInputFiles("input[type=file]", testPhoto);
   await page.getByLabel("Photo caption").fill("Project materials");
   await page.getByLabel("Publish task titles").check();
   await click("Add board");
@@ -506,13 +501,38 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("Author profile");
   await fill("author", "Example author");
   await page.getByLabel("Value 1", { exact: true }).fill("North campus");
-  await page.getByLabel("Profile picture").setInputFiles("public/hero/1.jpg");
+  await page.getByLabel("Profile picture").setInputFiles(testPhoto);
   await click("Use crop");
   await page.locator(".picture img").waitFor();
+  for (const [i, title] of ["Homepage", "Homepage", "Sign in"].entries()) {
+    await page.getByLabel(title + " photo").setInputFiles(testPhoto);
+    await page.locator(".sliderEdit img").nth(i).waitFor();
+  }
   await click("Save settings");
   await page.getByText("Settings saved").waitFor();
   await student.goto(base);
   await student.getByText("North campus").waitFor();
+  await student.getByLabel("Play slideshow").waitFor();
+  const show = await browser.newPage();
+  await show.clock.install();
+  await show.goto(base);
+  await show.getByLabel("Pause slideshow").waitFor();
+  const current = () => show.locator(".slide.current").getAttribute("src");
+  const firstSlide = await current();
+  await show.clock.fastForward(6100);
+  assert.notEqual(await current(), firstSlide);
+  await show.getByLabel("Pause slideshow").click();
+  await show.clock.fastForward(6100);
+  assert.notEqual(await current(), firstSlide);
+  await show.getByLabel("Play slideshow").click();
+  await show.clock.fastForward(6100);
+  assert.equal(await current(), firstSlide);
+  await show.close();
+  assert.equal(await student.locator(".slide").count(), 2);
+  const loginPreview = await browser.newPage();
+  await loginPreview.goto(base + "/admin");
+  await loginPreview.locator(".loginPhoto .slide.current").waitFor();
+  await loginPreview.close();
   await student.locator(".publication").waitFor();
   assert.equal(await student.locator(".footerGrid > div").count(), 4);
   await student.getByText("Room plans").click();
@@ -529,7 +549,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
   await click("+ Heading");
   await page.locator(".piece textarea").fill("Opening day");
   await click("+ Image");
-  await page.getByLabel("Block image").setInputFiles("public/hero/2.jpg");
+  await page.getByLabel("Block image").setInputFiles(testPhoto);
   const draft = await page.locator(".piece img").getAttribute("src");
   const mediaUrl = base + draft.replace("/admin/", "/");
   assert.equal((await fetch(mediaUrl)).status, 404);
@@ -838,7 +858,7 @@ test("private workspace, public surveys, file library and CSV import", async (t)
         file: {
           name: "screen.jpg",
           mimeType: "image/jpeg",
-          buffer: readFileSync("public/hero/1.jpg"),
+          buffer: readFileSync(testPhoto),
         },
       },
     })

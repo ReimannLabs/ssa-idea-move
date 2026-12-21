@@ -599,9 +599,6 @@ select {
     padding: 0 9px;
   }
 }
-.slide:nth-child(3) {
-  object-position: 65% 83%;
-}
 .option input {
   flex: none;
   width: 18px;

@@ -271,6 +271,12 @@ test("Planner invitations, isolation, sharing and review", async (t) => {
   assert.equal((await alice(renders)).length, 1);
   await alice(own, { published: false });
   await alice(own, { published: true }, 403);
+  await admin(accounts, { id, action: "archive" });
+  await alice("session", undefined, 401);
+  assert.equal((await admin(accounts)).find((u) => u.id === id).archived, 1);
+  await admin(accounts, { id, action: "reset" }, 409);
+  await admin(accounts, { id, action: "restore" });
+  assert.equal((await admin(accounts)).find((u) => u.id === id).archived, 0);
   await admin(accounts, { id, action: "disabled", enabled: true });
   await alice("session", undefined, 401);
 });

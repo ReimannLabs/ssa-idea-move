@@ -805,3 +805,52 @@ export function inventory(objects) {
   }
   return { counts, total, stations: seatTotals(objects).student };
 }
+
+export const categories = {
+  "Desks & cubicles": [
+    "computer",
+    "desk",
+    "station",
+    "advisor",
+    "pair",
+    "island",
+    "cube",
+  ],
+  "Tables & counters": [
+    "blueRound",
+    "adjustable",
+    "warehouse",
+    "warehousePeg",
+    "round",
+    "mobile",
+    "low",
+    "meeting",
+    "counter",
+    "bench",
+  ],
+  Seating: [
+    "mesh",
+    "meshArms",
+    "visitor",
+    "grayMesh",
+    "seat",
+    "blue",
+    "armchair",
+    "sofa",
+  ],
+  Storage: [
+    "lockable",
+    "toolBase",
+    "toolTop",
+    "library",
+    "shelf",
+    "drawers",
+    "cupboard",
+    "locker",
+    "bins",
+    "peg",
+  ],
+  "Displays & boards": ["podium", "wall", "rolling", "board"],
+  "Maker equipment": ["x1c", "laser"],
+  "Music & media": ["arius", "imac", "rodecaster", "rgbPanel", "softbox"],
+};

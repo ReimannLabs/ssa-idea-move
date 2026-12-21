@@ -1,3 +1,4 @@
+import { categories } from "./furniture.js";
 import sharp from "sharp";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
@@ -62,12 +63,42 @@ export async function compress(input, req, i = 0, max = 2000) {
 }
 const str = (x, max) => typeof x === "string" && x.length <= max;
 const media = (x) => !x || (typeof x === "string" && /^[a-f0-9-]{36}$/.test(x));
+const models = new Set(Object.values(categories).flat());
+function validVisual(v) {
+  return (
+    v &&
+    media(v.image) &&
+    (v.asset == null || (!v.image && models.has(v.asset)))
+  );
+}
+function validImages(q) {
+  if (!validVisual(q) || !media(q.heading)) return false;
+  if (q.choiceMedia === undefined) return true;
+  if (
+    !["multi", "choice"].includes(q.type) ||
+    typeof q.options !== "string" ||
+    !Array.isArray(q.choiceMedia)
+  )
+    return false;
+  const labels = new Set(q.options.split("\n"));
+  return q.choiceMedia.every((m) => validVisual(m) && labels.delete(m.label));
+}
+function slides(ids = []) {
+  return (
+    Array.isArray(ids) &&
+    ids.length <= 20 &&
+    ids.every((id) => id && media(id)) &&
+    new Set(ids).size === ids.length
+  );
+}
 export const extraKinds = ["site", "page", "document"];
 export function extra(kind, b) {
   if (
     kind === "site" &&
     str(b.name, 100) &&
     media(b.avatar) &&
+    slides(b.heroPhotos) &&
+    slides(b.loginPhotos) &&
     Array.isArray(b.facts) &&
     b.facts.length <= 16 &&
     b.facts.every(
@@ -77,7 +108,13 @@ export function extra(kind, b) {
         f.every((t) => str(t, 100) && t.trim()),
     )
   )
-    return { name: b.name, avatar: b.avatar, facts: b.facts };
+    return {
+      heroPhotos: b.heroPhotos ?? [],
+      loginPhotos: b.loginPhotos ?? [],
+      name: b.name,
+      avatar: b.avatar,
+      facts: b.facts,
+    };
   if (
     kind === "document" &&
     b.content?.type === "doc" &&
@@ -105,7 +142,7 @@ export function extra(kind, b) {
     kind === "form" &&
     (!media(b.banner) ||
       !Array.isArray(b.questions) ||
-      !b.questions.every((q) => media(q?.image) && media(q?.heading)))
+      !b.questions.every(validImages))
   )
     return null;
   return extraKinds.includes(kind)
@@ -137,6 +174,12 @@ export function installStudio(app, db, authenticated, list, signed) {
         .all(req.user.id),
     ),
   );
+  app.get("/api/login-photos", (req, res) =>
+    res.json(
+      list("kind='site' AND json_extract(body,'$.published')=1")[0]
+        ?.loginPhotos || [],
+    ),
+  );
   app.get("/api/media/:id", (req, res) => {
     const id = req.params.id;
     const shared = list(
@@ -148,8 +191,15 @@ export function installStudio(app, db, authenticated, list, signed) {
             JSON.stringify("/api/admin/media/" + id),
           )) ||
         i.avatar === id ||
+        i.heroPhotos?.includes(id) ||
+        i.loginPhotos?.includes(id) ||
         i.banner === id ||
-        i.questions?.some((q) => q.image === id || q.heading === id) ||
+        i.questions?.some(
+          (q) =>
+            q.image === id ||
+            q.heading === id ||
+            q.choiceMedia?.some((m) => m.image === id),
+        ) ||
         i.blocks?.some((k) => k.image === id),
     );
     if (
